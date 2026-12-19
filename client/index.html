@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Viny Edits Hub</title>
+  <link rel="stylesheet" href="core/style.css">
+  <link rel="stylesheet" href="core/hub.css">
+  <link rel="stylesheet" href="core/theme.css">
+</head>
+<body>
+  <div class="chrome">
+    <div class="brand"><i></i>Viny Edits Hub</div>
+    <span class="ver" title="Duplo clique para recarregar">v1.19</span>
+    <span class="spacer"></span>
+  </div>
+
+  <!-- abas: preenchidas pelos módulos em client/tabs/<nome>/ -->
+  <nav class="hubtabs" id="hubtabs"></nav>
+  <main class="pages" id="pages"></main>
+
+  <footer id="dock"></footer>
+
+  <div class="status">
+    <span><span class="dot" id="dot"></span><span id="conn">ONLINE</span></span>
+    <span id="host">PPRO</span>
+    <span class="spacer"></span>
+    <span id="foot"></span>
+    <span class="upd" id="upd" hidden title="Abrir a página da versão nova"></span>
+  </div>
+
+  <div id="modal" hidden>
+    <form class="panel dialog" id="nameForm">
+      <div class="panel-bar"><span id="modalTitle">Nomear</span></div>
+      <div class="panel-body">
+        <p class="label">Nome</p>
+        <input class="field" id="nameInput" type="text" autocomplete="off" spellcheck="false">
+        <p class="hint" id="modalInfo"></p>
+        <div class="row">
+          <button type="button" class="btn sm" id="cancel">CANCELAR</button>
+          <button type="submit" class="btn sm red">SALVAR</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <script src="core/core.js"></script>
+  <script src="core/egg.js"></script>
+  <!-- Para criar uma aba nova: copie uma pasta de client/tabs/, mude o id e adicione a linha aqui.
+       A ordem das linhas é a ordem das abas. -->
+  <script src="tabs/binds/binds.js"></script>
+  <script src="tabs/download/download.js"></script>
+  <script src="tabs/assets/assets.js"></script>
+  <script src="tabs/watch/watch.js"></script>
+  <script src="tabs/curves/curves.js"></script>
+  <script src="tabs/tools/beats.js"></script>
+  <script src="tabs/tools/anim.js"></script>
+  <script src="tabs/tools/captions.js"></script>
+  <script src="tabs/tools/tools.js"></script>
+  <script src="tabs/autocut/autocut.js"></script>
+  <script src="tabs/edit/edit.js"></script>
+  <script>VE.start();</script>
+</body>
+</html>
