@@ -2,6 +2,8 @@
 
 Hub de ferramentas para o Adobe Premiere Pro (macOS). Um painel só, com abas, no visual retrô da Viny Edits.
 
+**[Guia com fotos: o que cada função faz](https://viny-editor.github.io/VE_HUB/)**
+
 | Aba | O que faz |
 |---|---|
 | **BINDS** | Salva **clipes** (cola no playhead, nas tracks de origem, ou onde você soltar arrastando para a timeline) e **efeitos** (efeitos, Movimento, Opacidade, Volume e keyframes que você aplica em outros clips). Tem teclas de atalho, busca rápida (⌘K) com os efeitos do Premiere, pastas, combos, desfazer e exportar/importar. |
