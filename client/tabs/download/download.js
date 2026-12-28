@@ -156,6 +156,7 @@
       delete running[job.id];
       if (job.status === 'canceled') return pump();
       try {
+        await VE.peek([file]);
         if (code !== 0 || !file || !fs.existsSync(file)) throw new Error(friendly(errText));
         if (job.quality !== 'wav' && job.quality !== 'mp3') file = await toH264(job, file);
         delete running[job.id];
@@ -396,12 +397,16 @@
     });
     renderControls();
     render();
-    renderConn();
     renderDest();
     if (DEMO) return;
     refreshProject().then(renderDest);
     setInterval(tick, 700);
-    setInterval(function () { refreshProject().then(renderDest); }, 4000);
+    var asking = false;          // Premiere ocupado: não acumula pedidos na fila dele
+    setInterval(function () {
+      if (asking) return;
+      asking = true;
+      refreshProject().then(renderDest).catch(function () {}).then(function () { asking = false; });
+    }, 4000);
   }
 
   // eager: a fila continua andando (e importando) mesmo com outra aba aberta

@@ -60,7 +60,7 @@
     '<div class="overlay" data-r="pal" hidden>' +
       '<div class="panel pal">' +
         '<div class="panel-bar"><span>Busca rápida</span><span class="deco link" data-r="palClose">ESC ×</span></div>' +
-        '<input class="field sm" data-r="palIn" type="text" placeholder="nome do bind ou efeito do Premiere..." autocomplete="off" spellcheck="false">' +
+        '<input class="field sm" data-r="palIn" type="text" placeholder="bind, efeito do Premiere ou zoom (ex.: 130)" autocomplete="off" spellcheck="false">' +
         '<ul class="pal-list" data-r="palList"></ul>' +
         '<div class="pal-foot">↑↓ ESCOLHE · ENTER USA · ⌘ENTER VIRA BIND · ESC FECHA</div>' +
       '</div>' +
@@ -127,8 +127,10 @@
 
   function helper(args) { return VE.helper(args); }
 
-  function setUndo(steps, seq, label, until) {
-    lastUndo = steps > 0 ? { steps: steps, seq: seq, label: label, until: until } : null;
+  // back: o que desfazer pela API (escalas antigas de um zoom ou efeitos aplicados direto)
+  function setUndo(steps, seq, label, until, back) {
+    var u = lastUndo = steps > 0 || back ? { steps: steps, seq: seq, label: label, until: until, back: back } : null;
+    if (VE.UXP && u && until) VE.jsx('vb_snapshot()').then(function (s) { u.after = s; });
     r('undo').hidden = !lastUndo;
   }
   async function onUndo() {
@@ -138,12 +140,14 @@
     setBusy(true);
     try {
       VE.releaseFocus();
-      for (var i = 0; i < u.steps; i++) {
+      var gone = await VE.undoNew(u);
+      for (var i = 0; i < u.steps && !gone; i++) {
         await helper(['undo', '--seq=' + u.seq]);
         await VE.sleep(120);
         // modo direto gera um número variável de passos: desfaz até a timeline voltar ao que era
         if (u.until && (await VE.jsx('vb_snapshot()')) === u.until) break;
       }
+      if (u.back) await VE.undoBack(u.back);
       status('Desfeito: ' + u.label, 'ok');
     } catch (e) { status(e.message, 'err'); } finally { setBusy(false); }
   }
@@ -244,8 +248,10 @@
   // ---------- usar ----------
   function rowOf(c) { return r('list').querySelector('.bind[data-id="' + c.id + '"]'); }
 
-  async function run(c, at) {
-    if (busy) return;
+  // byKey: veio de um atalho, com o olho no Premiere → o erro também aparece flutuando sobre ele
+  function toast(m) { sendKeys('TOAST ' + Buffer.from(m, 'utf8').toString('base64')); }
+  async function run(c, at, byKey) {
+    if (busy) { if (byKey) toast('Calma: ainda estou aplicando o anterior.'); return; }
     var li = rowOf(c);
     if (li) { li.classList.add('flash'); setTimeout(function () { li.classList.remove('flash'); }, 300); }
     if (DEMO) return status('Usado: ' + c.name + ' (demo)', 'ok');
@@ -259,10 +265,12 @@
       else if (k === 'combo') res = await runCombo(c);
       else res = await pasteClip(c, at);
       bump(c);
-      setUndo(res.steps, res.seq, c.name, res.until);
+      setUndo(res.steps, res.seq, c.name, res.until, res.back);
       status(res.msg, res.warn ? 'err' : 'ok');
+      if (byKey && res.warn) toast(c.name + ': ' + res.msg);
     } catch (e) {
       status(e.message, 'err');
+      if (byKey) toast(c.name + ': ' + e.message);
     } finally {
       if (li && li.isConnected) li.classList.remove('busy');
       var again = rowOf(c);
@@ -296,8 +304,8 @@
     var pasted = false;
     await helper(args);
     // o Premiere cola de forma assíncrona: espera os clipes aparecerem
-    for (var i = 0; i < 50 && !pasted; i++) {
-      await VE.sleep(150);
+    for (var i = 0; i < 380 && !pasted; i++) {
+      await VE.sleep(20);
       pasted = (await VE.jsx('vb_clipCount()')) !== before;
     }
     if (!pasted) throw new Error('O Premiere não colou (tempo esgotado). Tente de novo.');
@@ -351,11 +359,58 @@
   function applyFx(fx) {
     var dir = path.join(CLIPS_DIR, fx.id);
     if (!fs.existsSync(path.join(dir, 'pasteboard.json'))) return Promise.reject(new Error('Arquivos deste efeito sumiram.'));
-    return applyFxDir(dir, fx.anchor || 'start', fx.name);
+    return applyFxDir(dir, fx.anchor || 'start', fx.name, fx.withMotion);
   }
 
   // usado também pela aba EDIT (copiar/colar efeitos rápidos)
-  async function applyFxDir(dir, anchor, name) {
+  // Tira do clip guardado o que não é efeito (Movimento, Opacidade, Volume), para a colagem não mexer
+  // no enquadramento de quem recebe. Devolve null se não sobrar nenhum efeito (aí cola tudo).
+  function onlyFx(xml) {
+    var objs = {}, m, kept = 0;
+    var re = /<(\w*FilterComponent) ObjectID="(\d+)"[\s\S]*?<\/\1>/g;
+    while ((m = re.exec(xml))) {
+      var mn = /<MatchName>([^<]*)/.exec(m[0]);
+      objs[m[2]] = mn ? mn[1] : 'audio';
+      if (!/^AE\.ADBE (Motion|Opacity|AEMask2?)$/.test(objs[m[2]])) kept++;
+    }
+    if (!kept) return null;
+    return xml.replace(/<(VideoComponentChain|AudioComponentChain) ObjectID[\s\S]*?<\/\1>/g, function (chain) {
+      var i = 0;
+      return chain.replace(/[ \t]*<Default(Motion|Opacity)(ComponentID)?>[^<]*<\/Default\1(ComponentID)?>\r?\n?/g, '')
+        .replace(/[ \t]*<Component Index="\d+" ObjectRef="(\d+)"\/>\r?\n?/g, function (line, id) {
+          if (/^AE\.ADBE (Motion|Opacity)$/.test(objs[id] || '')) return '';
+          return line.replace(/Index="\d+"/, 'Index="' + (i++) + '"');
+        });
+    });
+  }
+  // cópia temporária do bind só com os efeitos (o bind guardado não muda)
+  function onlyFxDir(dir) {
+    var list = JSON.parse(fs.readFileSync(path.join(dir, 'pasteboard.json'), 'utf8')), out = null;
+    var tmp = path.join(VE.node.os.tmpdir(), 'vehub_fx_' + path.basename(dir));
+    list.forEach(function (entry) {
+      entry.forEach(function (e) {
+        var buf = fs.readFileSync(path.join(dir, e.file)), txt = buf.length > 200 ? buf.toString('utf8') : '';
+        if (txt.indexOf('<PremiereData') >= 0) { txt = onlyFx(txt); if (!txt) return; buf = Buffer.from(txt, 'utf8'); out = tmp; }
+        fs.mkdirSync(tmp, { recursive: true });
+        fs.writeFileSync(path.join(tmp, e.file), buf);
+      });
+    });
+    if (!out) return dir;
+    fs.copyFileSync(path.join(dir, 'pasteboard.json'), path.join(tmp, 'pasteboard.json'));
+    return tmp;
+  }
+
+  async function applyFxDir(dir, anchor, name, withMotion) {
+    // direto pela API quando dá (sem janela e sem clipboard); senão, cola
+    var plan = withMotion ? { why: 'com movimento' } : VE.fxPlan(dir);
+    if (!plan.why) {
+      var d = await VE.call('vf_direct', plan, anchor);
+      if (d.ok) return { steps: 0, back: { kind: 'fx', id: d.id, list: d.added }, seq: d.seq, direct: true, msg: name + ' aplicado em ' + d.clips + ' clip' + (d.clips > 1 ? 's' : '') + howFit(anchor) };
+      if (d.stop) throw new Error(d.error);
+      plan = { why: d.error };
+    }
+    VE.lastFxWhy = plan.why;
+    if (!withMotion) dir = onlyFxDir(dir);
     var tg = await VE.call('vb_fxTargets');
     if (!tg.ok) throw new Error(tg.error);
     var byDur = {}, order = [];
@@ -373,22 +428,41 @@
         VE.releaseFocus();
         await VE.helper(['attrs', dir, '--seq=' + tg.seq, '--dur=' + order[i], '--anchor=' + anchor]);
         steps++;
-        await VE.sleep(250);
+        if (i < order.length - 1) await VE.sleep(250);
       }
     } finally {
       if (order.length > 1) await VE.call('vb_select', tg.all);
     }
     var n = tg.groups.length;
-    var how = anchor === 'fit' ? ' (ajustado ao tamanho)' : anchor === 'end' ? ' (no fim do clip)' : '';
-    return { steps: steps, seq: tg.seq, msg: name + ' aplicado em ' + n + ' clip' + (n > 1 ? 's' : '') + how };
+    return { steps: steps, seq: tg.seq, msg: name + ' aplicado em ' + n + ' clip' + (n > 1 ? 's' : '') + howFit(anchor) };
   }
+  function howFit(a) { return a === 'fit' ? ' (ajustado ao tamanho)' : a === 'end' ? ' (no fim do clip)' : ''; }
+  // no UXP, desfazer uma colagem é tirar os clips dela, sem teclado. false = precisa do Cmd+Z
+  VE.undoNew = async function (u) {
+    if (!VE.UXP || !u.steps || !u.until || !u.after) return false;
+    var rn = await VE.call('vb_undoNew', u.seq, u.until, u.after);
+    if (!rn.ok && !rn.keys) throw new Error(rn.error);
+    return !!rn.ok;
+  };
+  // desfaz o que o Cmd+Z do Premiere não volta: zoom e efeito direto
+  VE.undoBack = async function (b) {
+    var rb = b.kind === 'style' ? await VE.call('vf_styleBack', b.id, b.added, b.old) : b.kind === 'fx' ? await VE.call('vf_remove', b.id, b.list) : await VE.call('vh_zoomBack', b.id, b.old);
+    if (!rb.ok) throw new Error(rb.error);
+  };
   VE.applyFxDir = applyFxDir;
 
   async function applyNative(name, audio) {
+    var z = /^@zoom:([\d.]+)$/.exec(name);
+    if (z) {
+      var rz = await VE.call('vh_zoom', Number(z[1]));
+      if (!rz.ok) throw new Error(rz.error);
+      return { steps: 0, back: { id: rz.id, old: rz.old }, seq: await VE.jsx('vb_activeSeq()'), msg: 'Escala ' + z[1] + '% em ' + rz.clips + ' clip' + (rz.clips > 1 ? 's' : '') +
+        (rz.keyed ? ' (' + rz.keyed + ' com keyframes ficou como estava)' : '') };
+    }
     var res = await VE.call('vh_applyNative', name, !!audio);
     if (!res.ok) throw new Error(res.error);
     var seq = await VE.jsx('vb_activeSeq()');
-    return { steps: 1, seq: seq, msg: name + ' aplicado em ' + res.clips + ' clip' + (res.clips > 1 ? 's' : '') };
+    return { steps: res.added ? 0 : 1, back: res.added && { kind: 'fx', id: res.id, list: res.added }, seq: seq, msg: name + ' aplicado em ' + res.clips + ' clip' + (res.clips > 1 ? 's' : '') };
   }
 
   async function runCombo(c) {
@@ -397,7 +471,7 @@
     var snap = await VE.jsx('vb_snapshot()');
     var a = kindOfBind(fx) === 'native' ? await applyNative(fx.fxName, fx.audio) : await applyFx(fx);
     var b = await pasteClip(clip);
-    return { steps: b.until ? 30 + a.steps : a.steps + b.steps, until: b.until ? snap : '', seq: b.seq, msg: fx.name + ' nos selecionados + ' + clip.name + ' no playhead' };
+    return { steps: b.until ? 30 + a.steps : a.steps + b.steps, until: b.until ? snap : '', back: a.back, seq: b.seq, msg: fx.name + ' nos selecionados + ' + clip.name + ' no playhead' };
   }
 
   // ---------- renomear / apagar / opções ----------
@@ -438,6 +512,7 @@
     if (k === 'fx') {
       o.push('<button data-o="fit" class="' + (c.anchor === 'fit' ? 'on' : '') + '" title="A animação estica/encolhe para ocupar o clip inteiro">AJUSTAR AO TAMANHO DO CLIP</button>');
       o.push('<button data-o="end" class="' + (c.anchor === 'end' ? 'on' : '') + '" title="A animação fica no fim do clip (saídas)">ANIMAÇÃO NO FIM DO CLIP</button>');
+      o.push('<button data-o="motion" class="' + (c.withMotion ? 'on' : '') + '" title="Cola também posição, escala e opacidade do clip de onde o bind foi salvo">LEVAR MOVIMENTO E OPACIDADE</button>');
     }
     if (k === 'fx' || k === 'native') o.push('<button data-o="combo">JUNTAR COM CLIPE</button>');
     (prefs.folders || []).forEach(function (f) {
@@ -454,6 +529,7 @@
     if (o === 'key') return askKey(c);
     if (o === 'delete') return onDelete(c, btn);
     if (o === 'smart') { c.smart = !c.smart; persist(); render(); return status(c.smart ? 'Vai terminar no próximo corte: ' + c.name : 'Tamanho original: ' + c.name, 'ok'); }
+    if (o === 'motion') { c.withMotion = !c.withMotion; persist(); render(); return status((c.withMotion ? 'Cola também movimento e opacidade: ' : 'Cola só o efeito: ') + c.name, 'ok'); }
     if (o === 'fit' || o === 'end') {
       c.anchor = c.anchor === o ? 'start' : o;
       persist(); render();
@@ -648,7 +724,7 @@
   }
   function findFfmpeg() { return VE.ffmpeg(); }
   function prepareTemplates() {
-    if (DEMO) return;
+    if (DEMO || (VE.UXP && !window.VE_APP)) return;   // o painel UXP não arrasta para fora
     var d = dropsDir();
     var wav = path.join(d, 'modelo.wav'), mp4 = path.join(d, 'modelo.mp4');
     if (!fs.existsSync(wav)) fs.writeFileSync(wav, silentWav());
@@ -675,7 +751,7 @@
     dt.setData('text/x-ve-bind', c.id);
     dragging = { id: c.id, inside: false };
     li.classList.add('dragging');
-    if (DEMO || kindOfBind(c) !== 'clip') return; // efeitos: arrastar só reordena
+    if (DEMO || kindOfBind(c) !== 'clip' || (VE.UXP && !window.VE_APP)) return; // efeitos: arrastar só reordena
     var model = path.join(dropsDir(), c.hasVideo ? 'modelo.mp4' : 'modelo.wav');
     if (!fs.existsSync(model)) {
       if (c.hasVideo) status('Para arrastar binds de vídeo preciso do ffmpeg (vem com o YT Downloader). Clique para colar.', 'err');
@@ -797,15 +873,30 @@
 
   function startKeys() {
     if (DEMO || !fs.existsSync(KEYS_BIN)) return;
+    if (VE.UXP) return startKeysUXP();
     var cmd = VE.WIN ? 'powershell.exe' : KEYS_BIN;
     var cmdArgs = VE.WIN ? ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', KEYS_BIN] : [];
     var pidFile = path.join(DATA_DIR, 'vehub-keys.pid');
     try { process.kill(Number(fs.readFileSync(pidFile, 'utf8')), 'SIGTERM'); } catch (e) {} // cópia antiga (painel recarregado)
     if (!VE.WIN) try { fs.chmodSync(KEYS_BIN, 0o755); } catch (e) {} // o instalador de .zxp pode tirar a permissão de execução
+    spawnKeys(cmd, cmdArgs, pidFile);
+  }
+  // no UXP as teclas passam pelo programa auxiliar: ele só abre se houver alguma tecla escolhida
+  var keysWait = false;
+  async function startKeysUXP() {
+    if (keysProc || keysWait || !(prefs.paletteKey || lib.some(function (c) { return c.key; }))) return;
+    keysWait = true;
+    try {
+      var old = await VE.run('/usr/bin/pgrep', ['-x', 'vehub-keys']).catch(function (e) { if (/auxiliar/i.test(e.message)) throw e; return ''; });
+      if (old) return status('O Hub antigo está aberto e já cuida das teclas. Feche ele para usar as daqui.', 'err');
+      spawnKeys(KEYS_BIN, []);
+    } catch (e) { status(e.message, 'err'); } finally { keysWait = false; }
+  }
+  function spawnKeys(cmd, cmdArgs, pidFile) {
     try {
       keysProc = VE.node.cp.spawn(cmd, cmdArgs, { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
     } catch (e) { keysProc = null; return; }
-    fs.writeFileSync(pidFile, String(keysProc.pid));
+    if (pidFile) fs.writeFileSync(pidFile, String(keysProc.pid));
     var buf = '';
     keysProc.stdout.setEncoding('utf8');
     keysProc.stdout.on('data', function (d) {
@@ -826,11 +917,12 @@
       var id = line.slice(4);
       if (id === 'palette') return openPalette();
       var c = byId(id);
-      if (c) run(c);
+      if (c) run(c, null, true);
     }
   }
   function sendKeys(line) { if (keysProc && keysProc.stdin.writable) keysProc.stdin.write(line + '\n'); }
   function syncKeys() {
+    if (VE.UXP && !keysProc) return startKeysUXP();
     keyFails = {};
     sendKeys('CLEAR');
     lib.forEach(function (c) { if (c.key) sendKeys('ADD ' + c.id + ' ' + c.key.code + ' ' + c.key.mods); });
@@ -935,6 +1027,10 @@
     });
     scored.sort(function (a, b) { return a.s - b.s || a.i - b.i; });
     pal.results = scored.slice(0, 80).map(function (x) { return x.it; });
+    // só um número (130, 130%): escala dos clips selecionados
+    var zm = /^(\d{1,4}(?:[.,]\d+)?)\s*%?$/.exec(r('palIn').value.trim());
+    var pct = zm ? Number(zm[1].replace(',', '.')) : 0;
+    if (pct >= 1 && pct <= 1000) pal.results.unshift({ native: true, zoom: true, name: 'Zoom ' + pct + '%', fxName: '@zoom:' + pct, audio: false });
     pal.index = 0;
     renderPalette();
   }
@@ -942,7 +1038,7 @@
     var ul = r('palList');
     if (!pal.results.length) { ul.innerHTML = '<li class="none">Nada encontrado.</li>'; return; }
     ul.innerHTML = pal.results.map(function (it, i) {
-      var t = it.bind ? tagOf(it.bind) : { t: it.audio ? 'PR·A' : 'PR', cls: 'pr' };
+      var t = it.bind ? tagOf(it.bind) : { t: it.zoom ? 'ZOOM' : it.audio ? 'PR·A' : 'PR', cls: 'pr' };
       var key = it.bind && it.bind.key ? '<span class="keychip">' + VE.esc(it.bind.key.label) + '</span>' : '';
       var add = it.native ? '<button class="addbind" data-add="' + i + '" title="Virar bind (para pôr tecla)">+ BIND</button>' : '';
       return '<li data-i="' + i + '" class="' + (i === pal.index ? 'sel' : '') + '"><span class="kind ' + t.cls + '">' + t.t + '</span>' +
@@ -952,9 +1048,9 @@
     if (sel) sel.scrollIntoView({ block: 'nearest' });
   }
   function nativeToBind(it) {
-    var exists = lib.filter(function (c) { return c.kind === 'native' && c.fxName === it.name && !!c.audio === !!it.audio; })[0];
+    var exists = lib.filter(function (c) { return c.kind === 'native' && c.fxName === (it.fxName || it.name) && !!c.audio === !!it.audio; })[0];
     if (exists) return exists;
-    var c = { id: uid(), kind: 'native', name: it.name, fxName: it.name, audio: !!it.audio, folder: prefs.folder || '',
+    var c = { id: uid(), kind: 'native', name: it.name, fxName: it.fxName || it.name, audio: !!it.audio, folder: prefs.folder || '',
       created: new Date().toISOString(), uses: 0 };
     lib.unshift(c);
     persist(); render();
@@ -969,27 +1065,25 @@
       openId = c.id; render();
       return status('Virou bind: ' + c.name + ' · no ⋯ dá para pôr uma tecla', 'ok');
     }
-    if (it.bind) return run(it.bind);
+    if (it.bind) return run(it.bind, null, true);
     // efeito do Premiere direto
     if (busy) return;
     setBusy(true);
-    applyNative(it.name, it.audio).then(function (res) {
-      setUndo(res.steps, res.seq, it.name);
+    applyNative(it.fxName || it.name, it.audio).then(function (res) {
+      setUndo(res.steps, res.seq, it.name, '', res.back);
       status(res.msg, 'ok');
-    }, function (e) { status(e.message, 'err'); }).then(function () { setBusy(false); });
+    }, function (e) { status(e.message, 'err'); toast((it.fxName || it.name) + ': ' + e.message); }).then(function () { setBusy(false); });
   }
 
   // ---------- exportar / importar ----------
   function pickSave(defName) {
     try {
-      var res = window.cep.fs.showSaveDialogEx('Exportar binds', path.join(VE.HOME, 'Desktop'), ['vebinds'], defName);
-      return res && res.data ? String(res.data) : '';
+      return VE.pick({ save: true, title: 'Exportar binds', start: path.join(VE.HOME, 'Desktop'), types: ['vebinds'], name: defName });
     } catch (e) { return ''; }
   }
   function pickOpen() {
     try {
-      var res = window.cep.fs.showOpenDialogEx(false, false, 'Importar binds', path.join(VE.HOME, 'Desktop'), ['vebinds', 'zip']);
-      return res && res.data && res.data.length ? String(res.data[0]) : '';
+      return VE.pick({ title: 'Importar binds', start: path.join(VE.HOME, 'Desktop'), types: ['vebinds', 'zip'] });
     } catch (e) { return ''; }
   }
 
@@ -1004,7 +1098,7 @@
     });
     if (!items.length) return status('Nada para exportar nesta pasta.', 'err');
     var name = (folder ? folder.name : 'VE_BINDS') + '.vebinds';
-    var out = pickSave(name);
+    var out = await pickSave(name);
     if (!out) return;
     if (!/\.vebinds$/i.test(out)) out += '.vebinds';
     var tmp = path.join(VE.node.os.tmpdir(), 'vehub-export-' + uid());
@@ -1025,7 +1119,7 @@
 
   async function onImport() {
     if (DEMO) return status('Pré-visualização: abra dentro do Premiere.', 'err');
-    var file = pickOpen();
+    var file = await pickOpen();
     if (!file) return;
     var tmp = path.join(VE.node.os.tmpdir(), 'vehub-import-' + uid());
     try {

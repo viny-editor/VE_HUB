@@ -61,8 +61,8 @@
     '<div class="dbar" data-r="bar"></div>';
 
   function status(m, k) { ui.status(m, k); }
-  function setUndo(steps, seq, label) {
-    lastUndo = steps > 0 ? { steps: steps, seq: seq, label: label } : null;
+  function setUndo(steps, seq, label, back, until, after) {
+    lastUndo = steps > 0 || back ? { steps: steps, seq: seq, label: label, back: back, until: until, after: after } : null;
     r('undo').disabled = !lastUndo;
   }
   async function onUndo() {
@@ -70,7 +70,8 @@
     var u = lastUndo; setUndo(0); busy = true;
     try {
       VE.releaseFocus();
-      for (var i = 0; i < u.steps; i++) { await VE.helper(['undo', '--seq=' + u.seq]); await VE.sleep(120); }
+      if (!(await VE.undoNew(u))) for (var i = 0; i < u.steps; i++) { await VE.helper(['undo', '--seq=' + u.seq]); await VE.sleep(120); }
+      if (u.back) await VE.undoBack(u.back);
       status('Desfeito: ' + u.label, 'ok');
     } catch (e) { status(e.message, 'err'); } finally { busy = false; }
   }
@@ -167,6 +168,7 @@
     var info = must(await VE.call('vq_seqInfo'));
     var pd = must(await VE.call('vt_projectDir'));
     var file = path.join(pd.dir, 'VE_IMAGENS', 'cor_' + hex.slice(1).toUpperCase() + '_' + info.w + 'x' + info.h + '.png');
+    await VE.peek([file]);
     if (!fs.existsSync(file)) {
       var c = document.createElement('canvas');
       c.width = info.w; c.height = info.h;
@@ -176,8 +178,11 @@
       fs.writeFileSync(file, c.toDataURL('image/png').split(',')[1], 'base64');
     }
     var res = must(await VE.call('vt_placeStill', file, 5));
-    return { steps: 2, seq: seq, msg: 'Cor ' + hex.toUpperCase() + ' em ' + res.track + ' (5 s)' };
+    return { steps: nSteps(res, 2), seq: seq, msg: 'Cor ' + hex.toUpperCase() + ' em ' + res.track + ' (5 s)' };
   }
+
+  // passos de Cmd+Z: o motor UXP conta os dele
+  function nSteps(res, n) { return VE.UXP && res.steps !== undefined ? res.steps : n; }
 
   // ---------- ações ----------
   var ACTIONS = {
@@ -191,7 +196,7 @@
         res = await VE.call('vt_placeAdjustment');
       }
       must(res);
-      return { steps: 1, seq: seq, msg: 'Camada de ajuste em ' + res.track + ' (' + res.dur.toFixed(2) + ' s)' };
+      return { steps: nSteps(res, 1), seq: seq, msg: 'Camada de ajuste em ' + res.track + ' (' + res.dur.toFixed(2) + ' s)' };
     },
     text: async function () {
       var m = await menu([['Gr[aá]ficos', 'Graphics'], ['Nova camada', 'New Layer'], ['Texto', 'Text']], 0);
@@ -203,7 +208,7 @@
       var file = path.join(pd.dir, 'VE_IMAGENS', 'imagem_' + stamp() + '.png');
       var img = JSON.parse(await VE.helper(['image', file]));
       var res = must(await VE.call('vh_placeAtPlayhead', file, ['VE Imagens'], 'image'));
-      return { steps: 1, seq: seq, msg: 'Imagem ' + img.w + '×' + img.h + ' em ' + res.track + ' · salva em ' + path.basename(pd.dir) + '/VE_IMAGENS' };
+      return { steps: nSteps(res, 1), seq: seq, msg: 'Imagem ' + img.w + '×' + img.h + ' em ' + res.track + ' · salva em ' + path.basename(pd.dir) + '/VE_IMAGENS' };
     },
     freeze: async function () {
       var seq = await seqName();
@@ -211,13 +216,14 @@
       var file = path.join(pd.dir, 'VE_IMAGENS', 'congelado_' + stamp() + '.png');
       fs.mkdirSync(path.dirname(file), { recursive: true });
       must(await VE.call('vt_exportFrame', file));
-      for (var i = 0; i < 40 && !fs.existsSync(file); i++) await VE.sleep(150);
+      for (var i = 0; i < 40; i++) { await VE.peek([file]); if (fs.existsSync(file)) break; await VE.sleep(150); }
       if (!fs.existsSync(file)) throw new Error('O Premiere não exportou o quadro.');
       await VE.sleep(300);
       var res = must(await VE.call('vt_placeStill', file, 2));
-      return { steps: 2, seq: seq, msg: 'Quadro congelado (2 s) em ' + res.track + ' · PNG em VE_IMAGENS' };
+      return { steps: nSteps(res, 2), seq: seq, msg: 'Quadro congelado (2 s) em ' + res.track + ' · PNG em VE_IMAGENS' };
     },
     nest: async function () {
+      if (VE.UXP) { var n = must(await VE.call('vt_nest')); return { steps: 0, seq: n.seq, msg: 'Aninhado em ' + n.name + '. Para voltar, Cmd+Z na timeline.' }; }
       var m = await menu([['Clipe?', 'Clip'], ['Aninhar', 'Nest']], 1);
       return { steps: 1, seq: m.seq, msg: 'Aninhado' };
     },
@@ -240,9 +246,10 @@
       await VE.helper(['paste', dir, '--seq=' + back.seq, '--v=' + o.v, '--a=' + o.a]);
       await VE.sleep(500);
       var tr = await VE.call('vt_trimOutside', info.nestStart, info.nestEnd, keys);
-      return { steps: 2 + (tr.fixed || 0), seq: back.seq, msg: 'Desaninhado: ' + info.count + ' clip(s) de ' + info.inner };
+      return { steps: VE.UXP ? 1 + nSteps(back, 0) + nSteps(tr, 0) : 2 + (tr.fixed || 0), seq: back.seq, msg: 'Desaninhado: ' + info.count + ' clip(s) de ' + info.inner };
     },
     dup: async function () {
+      if (VE.UXP) { var d = must(await VE.call('vt_dup')); return { steps: 1, seq: d.seq, msg: 'Duplicado em ' + [d.v >= 0 ? 'V' + (d.v + 1) : '', d.a >= 0 ? 'A' + (d.a + 1) : ''].filter(Boolean).join(' + ') }; }
       var info = must(await VE.call('vt_dupInfo'));
       var before = await VE.helper(['count']);
       VE.releaseFocus();
@@ -262,11 +269,13 @@
       return { steps: 1, seq: info.seq, msg: 'Duplicado em ' + where.join(' + ') };
     },
     fit: async function () {
+      if (VE.UXP) return fitUXP(false);
       var m = await menu([['Clipe?', 'Clip'], ['Op[cç][oõ]es de v[ií]deo', 'Video Options'],
         ['Fit to frame', 'Ajustar ao quadro', 'Encaixar no quadro', 'Set to Frame Size']], 0);
       return { steps: 1, seq: m.seq, msg: 'Clip encaixado no quadro' };
     },
     fill: async function () {
+      if (VE.UXP) return fitUXP(true);
       var m = await menu([['Clipe?', 'Clip'], ['Op[cç][oõ]es de v[ií]deo', 'Video Options'],
         ['Fill frame', 'Preencher( o)? quadro']], 0);
       return { steps: 1, seq: m.seq, msg: 'Clip preenchendo o quadro' };
@@ -274,12 +283,12 @@
     mirror: async function () {
       var seq = await seqName();
       var res = must(await VE.call('vt_addEffect', ['Horizontal Flip', 'Inverter horizontal.*', 'Virar horizontal.*', 'Espelh.*horizontal.*']));
-      return { steps: res.clips, seq: seq, msg: res.name + ' em ' + res.clips + ' clip(s)' };
+      return { steps: res.added ? 0 : nSteps(res, res.clips), back: res.added && { kind: 'fx', id: res.id, list: res.added }, seq: seq, msg: res.name + ' em ' + res.clips + ' clip(s)' };
     },
     transform: async function () {
       var seq = await seqName();
       var res = must(await VE.call('vt_addEffect', ['Transform', 'Transformar', 'Transforma[cç][aã]o']));
-      return { steps: res.clips, seq: seq, msg: res.name + ' em ' + res.clips + ' clip(s)' };
+      return { steps: res.added ? 0 : nSteps(res, res.clips), back: res.added && { kind: 'fx', id: res.id, list: res.added }, seq: seq, msg: res.name + ' em ' + res.clips + ' clip(s)' };
     },
     copyfx: async function () {
       var info = JSON.parse(await VE.jsx('vb_selection()'));
@@ -287,6 +296,16 @@
       var pos = {};
       info.layout.forEach(function (p) { pos[p.s.toFixed(4) + '-' + p.e.toFixed(4)] = 1; });
       if (Object.keys(pos).length > 1) throw new Error('Selecione um clip só (o áudio linkado pode ir junto).');
+      if (VE.UXP) {
+        var cp = must(await VE.call('vf_capture'));
+        if (cp.style) {
+          var nm = cp.name.replace(/\.[a-z0-9]{2,4}$/i, '');
+          VE.saveJSON(path.join(quickDir(), 'fx.json'), { name: nm, style: cp.style });
+          showQuick();
+          return { steps: 0, msg: 'Estilo copiado de ' + nm + '. Selecione outros clips e use COLAR.' };
+        }
+        VE.lastFxWhy = cp.why;
+      }
       var before = await VE.helper(['count']);
       VE.releaseFocus();
       await VE.helper(['copy', '--seq=' + info.seq]);
@@ -306,6 +325,14 @@
     pasteend: function () { return pasteQuick('end'); }
   };
 
+  async function fitUXP(fill) {
+    var f = must(await VE.call('vt_fit', fill));
+    return { steps: 0, back: { id: f.id, old: f.old }, seq: f.seq, msg: (fill ? 'Quadro preenchido em ' : 'Encaixado no quadro: ') + f.clips + ' clip(s)' + (f.skipped ? ' · ' + f.skipped + ' ficou como estava' : '') };
+  }
+  async function pasteStyle(q, anchor) {
+    var p = must(await VE.call('vf_pasteStyle', q.style, anchor));
+    return { steps: 0, back: { kind: 'style', id: p.id, added: p.added, old: p.old }, seq: p.seq, msg: 'Estilo de ' + q.name + ' em ' + p.clips + ' clip(s)' };
+  }
   function stamp() {
     var d = new Date();
     return d.getFullYear() + VE.pad(d.getMonth() + 1) + VE.pad(d.getDate()) + '_' + VE.pad(d.getHours()) + VE.pad(d.getMinutes()) + VE.pad(d.getSeconds());
@@ -319,6 +346,7 @@
 
   function pasteQuick(anchor) {
     var q = quickInfo(), dir = path.join(quickDir(), 'fx');
+    if (VE.UXP && q && q.style) return pasteStyle(q, anchor);
     if (!q || !fs.existsSync(path.join(dir, 'pasteboard.json'))) return Promise.reject(new Error('Use COPIAR FX num clip primeiro.'));
     if (!VE.applyFxDir) return Promise.reject(new Error('A aba BINDS não carregou.'));
     return VE.applyFxDir(dir, anchor, q.name);
@@ -337,8 +365,9 @@
     btn.classList.add('busy');
     status(btn.dataset.n, 'work');
     try {
+      var was = VE.UXP ? await VE.jsx('vb_snapshot()') : '';
       var res = await action();
-      if (res.steps) setUndo(res.steps, res.seq, btn.dataset.n);
+      if (res.steps || res.back) setUndo(res.steps, res.seq, btn.dataset.n, res.back, was, VE.UXP ? await VE.jsx('vb_snapshot()') : '');
       status(res.msg, 'ok');
     } catch (e) {
       var m = String(e.message || e);

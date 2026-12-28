@@ -430,6 +430,50 @@ function vh_applyNative(name, audio) {
   } catch (e) { return vb_json({ ok: false, error: String(e) }); }
 }
 
+// Escala (Movimento) dos clips de vídeo selecionados, em %
+function vh_zoom(pct) {
+  try {
+    var seq = app.project.activeSequence;
+    if (!seq) return vb_json({ ok: false, error: "Abra uma sequência na timeline." });
+    app.enableQE();
+    var sel = vt_selected(seq), n = 0, keyed = 0, old = [];
+    for (var i = 0; i < sel.length; i++) {
+      if (sel[i].kind !== "v") continue;
+      var cs = sel[i].ti.components;
+      for (var c = 0; c < cs.numItems; c++) {
+        if (cs[c].matchName !== "AE.ADBE Motion") continue;
+        var sc = cs[c].properties[1];               // 0 = Posição, 1 = Escala
+        if (sc.isTimeVarying()) keyed++; else { old.push({ t: sel[i].t, s: String(sel[i].ti.start.ticks), v: sc.getValue(), n: pct }); sc.setValue(pct, true); n++; }
+        break;
+      }
+    }
+    if (!n) return vb_json({ ok: false, error: keyed ? "A escala desse clip tem keyframes: não mexi." : "Selecione na timeline os clips de vídeo." });
+    return vb_json({ ok: true, clips: n, keyed: keyed, id: seq.sequenceID, old: old });
+  } catch (e) { return vb_json({ ok: false, error: String(e) }); }
+}
+// O Premiere não põe o setValue da escala no Cmd+Z: o painel guarda os valores antigos e devolve por aqui.
+// Só mexe em clip que continua no mesmo lugar e com a escala que o zoom deixou.
+function vh_zoomBack(id, old) {
+  try {
+    var seq = app.project.activeSequence, n = 0;
+    if (!seq || seq.sequenceID !== id) return vb_json({ ok: false, error: "Abra a sequência onde o zoom foi feito." });
+    for (var i = 0; i < old.length; i++) {
+      var tr = seq.videoTracks[old[i].t], cl = tr ? tr.clips : { numItems: 0 };
+      for (var k = 0; k < cl.numItems; k++) {
+        if (String(cl[k].start.ticks) !== old[i].s) continue;
+        for (var c = 0; c < cl[k].components.numItems; c++) {
+          if (cl[k].components[c].matchName !== "AE.ADBE Motion") continue;
+          var sc = cl[k].components[c].properties[1];
+          if (!sc.isTimeVarying() && Math.abs(sc.getValue() - old[i].n) < 0.01) { sc.setValue(old[i].v, true); n++; }
+          break;
+        }
+        break;
+      }
+    }
+    return vb_json(n ? { ok: true, clips: n } : { ok: false, error: "Os clips mudaram depois do zoom: não mexi em nada." });
+  } catch (e) { return vb_json({ ok: false, error: String(e) }); }
+}
+
 // Clips que não estavam na assinatura "antes" (ver vb_sig)
 function vb_newClips(before) {
   var seq = app.project.activeSequence, had = {}, out = [];
@@ -725,38 +769,94 @@ function vt_keys() {
 // AUTOCUT: corta silêncios dos clips selecionados
 // ======================================================================
 
-// Clips de áudio selecionados (com o arquivo de mídia) e as tracks de vídeo linkadas
-function vc_info() {
+// Clips de áudio da voz no trecho pedido: "sel" (selecionados), "io" (entre In e Out) ou "seq" (tudo).
+// Fora do "sel", a track da voz é a do clip selecionado; sem seleção, a primeira track de áudio com clips.
+function vc_info(where) {
   try {
     var seq = app.project.activeSequence;
     if (!seq) return vb_json({ ok: false, error: "Abra uma sequência na timeline." });
-    var sel = vt_selected(seq), clips = [], t0 = 1e9, t1 = 0;
-    for (var s = 0; s < sel.length; s++) {
-      var x = sel[s];
-      t0 = Math.min(t0, x.ti.start.seconds); t1 = Math.max(t1, x.ti.end.seconds);
-      if (x.kind !== "a") continue;
-      var path = "";
-      try { path = x.ti.projectItem.getMediaPath(); } catch (e1) {}
-      if (!path) continue;
-      var speed = 1;
-      try { speed = x.ti.getSpeed(); } catch (e2) {}
-      clips.push({ track: x.t, start: x.ti.start.seconds, end: x.ti.end.seconds, inPoint: x.ti.inPoint.seconds, path: path, speed: speed });
+    where = where || "sel";
+    var sel = vt_selected(seq), tracks = { v: {}, a: {} }, clips = [], t0 = 1e9, t1 = 0, voice = -1, s, c;
+    for (s = 0; s < sel.length; s++) {
+      tracks[sel[s].kind][sel[s].t] = 1;
+      if (sel[s].kind === "a" && (voice < 0 || sel[s].t < voice)) voice = sel[s].t;
     }
-    if (!clips.length) return vb_json({ ok: false, error: "Selecione na timeline o clip com a voz (o áudio precisa estar selecionado junto)." });
-    var tb = seq.timebase ? Number(seq.timebase) : 0;
-    return vb_json({ ok: true, seq: seq.name, clips: clips, t0: t0, t1: t1, fps: tb ? 254016000000 / tb : 30 });
+    if (where === "sel") {
+      for (s = 0; s < sel.length; s++) { t0 = Math.min(t0, sel[s].ti.start.seconds); t1 = Math.max(t1, sel[s].ti.end.seconds); }
+    } else {
+      for (var a = 0; voice < 0 && a < seq.audioTracks.numTracks; a++) if (seq.audioTracks[a].clips.numItems) voice = a;
+      if (voice >= 0) tracks.a[voice] = 1;
+      t0 = 0; t1 = Number(seq.end) / 254016000000;
+      if (where === "io") {
+        var i0 = Number(seq.getInPoint()), i1 = Number(seq.getOutPoint());
+        if (!(i1 > 0) || i1 <= Math.max(0, i0)) return vb_json({ ok: false, error: "Marque o In (I) e o Out (O) na timeline." });
+        t0 = Math.max(0, i0); t1 = i1;
+      }
+    }
+    if (voice < 0) return vb_json({ ok: false, error: "Selecione na timeline o clip com a voz (o áudio precisa estar selecionado junto)." });
+    var list = seq.audioTracks[voice].clips;
+    for (c = 0; c < list.numItems; c++) {
+      var ti = list[c], path = "", speed = 1;
+      if (where === "sel" ? !ti.isSelected() : (ti.end.seconds <= t0 || ti.start.seconds >= t1)) continue;
+      try { path = ti.projectItem.getMediaPath(); } catch (e1) {}
+      if (!path) continue;
+      try { speed = ti.getSpeed(); } catch (e2) {}
+      if (!(speed > 0)) continue;
+      var st = Math.max(t0, ti.start.seconds), en = Math.min(t1, ti.end.seconds);
+      clips.push({ track: voice, start: st, end: en, inPoint: ti.inPoint.seconds + (st - ti.start.seconds) * speed, path: path, speed: speed });
+    }
+    if (!clips.length) return vb_json({ ok: false, error: "Não achei áudio de arquivo na track A" + (voice + 1) + " (sequência aninhada não dá para analisar)." });
+    var tb = seq.timebase ? Number(seq.timebase) : 0, tv = [], ta = [], k;
+    for (k in tracks.v) tv.push(Number(k));
+    for (k in tracks.a) ta.push(Number(k));
+    return vb_json({ ok: true, seq: seq.name, id: seq.sequenceID, sig: vc_sig(seq), voice: voice, picked: sel.length, tracks: { v: tv, a: ta }, clips: clips, t0: t0, t1: t1, fps: tb ? 254016000000 / tb : 30 });
+  } catch (e) { return vb_json({ ok: false, error: String(e) }); }
+}
+
+// assinatura das posições dos clips: se mudar entre ANALISAR e CORTAR, os cortes cairiam no lugar errado
+function vc_sig(seq) {
+  var out = [], groups = [seq.videoTracks, seq.audioTracks];
+  for (var g = 0; g < 2; g++)
+    for (var t = 0; t < groups[g].numTracks; t++) {
+      var cs = groups[g][t].clips, sum = 0;
+      for (var c = 0; c < cs.numItems; c++) sum += (c + 1) * cs[c].start.seconds + cs[c].end.seconds;
+      out.push(cs.numItems + "/" + sum.toFixed(2));
+    }
+  return out.join("|");
+}
+
+// Duplica a sequência ativa e abre a cópia (a original não é tocada)
+function vc_copy(id, name) {
+  try {
+    var seq = app.project.activeSequence, had = {}, names = {}, i, n = 2, base = name;
+    if (!seq || seq.sequenceID !== id) return vb_json({ ok: false, error: "Abra a sequência que foi analisada." });
+    for (i = 0; i < app.project.sequences.numSequences; i++) { had[app.project.sequences[i].sequenceID] = 1; names["_" + app.project.sequences[i].name] = 1; }
+    while (names["_" + name]) name = base + " " + n++;
+    seq.clone();
+    var neu = null;
+    for (i = 0; i < app.project.sequences.numSequences; i++) if (!had[app.project.sequences[i].sequenceID]) neu = app.project.sequences[i];
+    if (!neu) return vb_json({ ok: false, error: "O Premiere não duplicou a sequência. Nada foi cortado." });
+    neu.name = name;
+    app.project.openSequence(neu.sequenceID);
+    app.project.activeSequence = neu;
+    return vb_json({ ok: true, id: neu.sequenceID, name: neu.name });
   } catch (e) { return vb_json({ ok: false, error: String(e) }); }
 }
 
 // ranges: [[início, fim] em segundos da timeline], do fim para o começo. ripple: junta o que sobra.
 // all: corta todas as tracks; senão, só as dos clips selecionados.
-function vc_apply(ranges, ripple, all) {
+// opt: {id, sig, tracks:{v,a}} vindos do vc_info; só corta se a sequência aberta ainda for aquela.
+function vc_apply(ranges, ripple, all, opt) {
   try {
     app.enableQE();
     var seq = app.project.activeSequence;
     var qSeq = qe.project.getActiveSequence();
-    var sel = vt_selected(seq), tracks = { v: {}, a: {} };
-    for (var s = 0; s < sel.length; s++) tracks[sel[s].kind][sel[s].t] = 1;
+    if (!seq || !qSeq || seq.sequenceID !== opt.id || String(qSeq.name) !== String(seq.name))
+      return vb_json({ ok: false, error: "A sequência aberta mudou. Nada foi cortado: abra a sequência certa e analise de novo." });
+    if (vc_sig(seq) !== opt.sig) return vb_json({ ok: false, error: "A timeline mudou depois da análise. Nada foi cortado: clique em ANALISAR de novo." });
+    var tracks = { v: {}, a: {} }, s;
+    for (s = 0; s < opt.tracks.v.length; s++) tracks.v[opt.tracks.v[s]] = 1;
+    for (s = 0; s < opt.tracks.a.length; s++) tracks.a[opt.tracks.a[s]] = 1;
     if (all) {
       for (var i = 0; i < seq.videoTracks.numTracks; i++) tracks.v[i] = 1;
       for (var k = 0; k < seq.audioTracks.numTracks; k++) tracks.a[k] = 1;
@@ -1069,7 +1169,10 @@ function vk_info() {
     var out = [], n = 0;
     vk_each(function (s, x, key) {
       n++;
+      var twice = vp_motions(x);
+      var calculated = twice.length > 1 ? twice[twice.length - 1] : -1;      // o Motion do parenting
       for (var k = 0; k < x.components.numItems; k++) {
+        if (k === calculated) continue;
         var m = x.components[k];
         for (var i = 0; i < m.properties.numItems; i++) {
           var p = m.properties[i];
@@ -1081,16 +1184,110 @@ function vk_info() {
             for (var q = 0; q < keys.length; q++) {
               var v = p.getValueAtKey(keys[q]);
               if (!vk_numeric(v)) { list = null; break; }
-              list.push({ t: keys[q].seconds, v: v });
+              list.push({ t: keys[q].seconds, ticks: keys[q].ticks, v: v });
             }
-            if (list) out.push({ clip: key, comp: k, match: m.matchName, prop: i, name: m.displayName + " › " + p.displayName, clipName: x.name, keys: list });
+            // `now`: o cursor da timeline no tempo dos keyframes (vale para velocidade 100%)
+            var now = s.getPlayerPosition().seconds - x.start.seconds + x.inPoint.seconds;
+            if (list) out.push({ clip: key, comp: k, match: m.matchName, prop: i, name: m.displayName + " › " + p.displayName, clipName: x.name, keys: list, now: now, offset: x.start.seconds - x.inPoint.seconds });
           } catch (e) {}
         }
       }
     });
     var fps = seq.timebase ? 254016000000 / Number(seq.timebase) : 30;
-    return vb_json({ ok: true, clips: n, fps: fps, seq: seq.sequenceID, props: out });
+    return vb_json({ ok: true, clips: n, fps: fps, seq: seq.sequenceID, width: seq.frameSizeHorizontal, height: seq.frameSizeVertical, props: out });
   } catch (e) { return vb_json({ ok: false, error: String(e) }); }
+}
+
+// ---------- curva nativa (só Mac) ----------
+// A biblioteca (bin/VECurvas_*.bundle) grava o ease bezier dos keyframes e tudo vira um único desfazer.
+function vk_lib(file) {
+  if (!$.veCurvasLib || $.veCurvasFile !== file) {
+    $.veCurvasLib = new ExternalObject("lib:" + file);
+    $.veCurvasFile = file;
+  }
+  return $.veCurvasLib;
+}
+function vk_native_check(file) {
+  try {
+    var r = vk_lib(file).check();
+    return vb_json({ ok: r === "ok", error: r });
+  } catch (e) { return vb_json({ ok: false, error: String(e) }); }
+}
+// gráfico sobre o Effect Controls: cmd = show | poll | hide | where
+function vk_overlay(file, cmd, arg) {
+  try {
+    var lib = vk_lib(file);
+    var r; // if/else: o ExtendScript avalia ternário encadeado na ordem errada
+    if (cmd === "show") r = lib.ovShow(arg);
+    else if (cmd === "poll") r = lib.ovPoll();
+    else if (cmd === "hide") r = lib.ovHide();
+    else r = lib.ovWhere();
+    return vb_json({ ok: true, r: r });
+  } catch (e) { return vb_json({ ok: false, error: String(e) }); }
+}
+// marcação do tracker sobre o Program Monitor: cmd = show | poll | hide | where
+function vk_monitor(file, cmd, arg) {
+  try {
+    var lib = vk_lib(file);
+    var r; // if/else: o ExtendScript avalia ternário encadeado na ordem errada
+    if (cmd === "show") r = lib.mkShow(arg);
+    else if (cmd === "poll") r = lib.mkPoll();
+    else if (cmd === "hide") r = lib.mkHide();
+    else r = lib.mkWhere();
+    return vb_json({ ok: true, r: r });
+  } catch (e) { return vb_json({ ok: false, error: String(e) }); }
+}
+// keyframes de um parâmetro para o gráfico: {clip, comp, prop, ticks: []}
+// cada linha de `keys`: [x, y, modo, velEntrada, infEntrada, velSaída, infSaída, caminho/reta]
+function vk_keys(file, job) {
+  try {
+    var lib = vk_lib(file), byKey = {};
+    vk_each(function (s, x, key) { byKey[key] = x; });
+    var x = byKey[job.clip];
+    if (!x) return vb_json({ ok: false, error: "A seleção mudou." });
+    var p = x.components[job.comp].properties[job.prop];
+    var r = lib.inspect(job.ticks.join(" "));
+    if (r !== "armado") return vb_json({ ok: false, error: r });
+    p.getValueAtKey(p.getKeys()[0]);
+    r = lib.inspected();
+    var lines = r.split("\n");
+    if (lines[0] !== "point" && lines[0] !== "scalar") return vb_json({ ok: false, error: r });
+    var keys = [];
+    for (var i = 1; i < lines.length; i++) {
+      var n = lines[i].split(" ");
+      for (var j = 0; j < n.length; j++) n[j] = Number(n[j]);
+      keys.push(n);
+    }
+    return vb_json({ ok: true, point: lines[0] === "point", keys: keys });
+  } catch (e) { return vb_json({ ok: false, error: String(e) }); }
+}
+
+// jobs: [{clip, comp, prop, plan}] — o formato do plano está em tabs/curves/native.js
+function vk_native(file, name, jobs) {
+  var lib = null;
+  try {
+    lib = vk_lib(file);
+    var byKey = {};
+    vk_each(function (s, x, key) { byKey[key] = x; });
+    var r = lib.begin(name);
+    if (r !== "ok") return vb_json({ ok: false, error: r });
+    for (var j = 0; j < jobs.length; j++) {
+      var x = byKey[jobs[j].clip];
+      if (!x) throw new Error("A seleção mudou. Clique em Atualizar.");
+      var p = x.components[jobs[j].comp].properties[jobs[j].prop];
+      r = lib.stage(jobs[j].plan);
+      if (r !== "armado") throw new Error(r);
+      p.getValueAtKey(p.getKeys()[0]);   // é nesta chamada que a biblioteca alcança o parâmetro
+      r = lib.staged();
+      if (r !== "ok") throw new Error(r);
+    }
+    r = lib.commit();
+    if (r.indexOf("ok") !== 0) throw new Error(r);
+    return vb_json({ ok: true, done: jobs.length });
+  } catch (e) {
+    if (lib) { try { lib.cancel(); } catch (e2) {} }
+    return vb_json({ ok: false, error: String(e.message || e) });
+  }
 }
 
 // jobs: [{clip, comp, prop, remove:[t...], keys:[{t,v}]}]
@@ -1320,4 +1517,782 @@ function vq_addCaptions(file, start) {
     if (!seq.createCaptionTrack(item, start)) return vb_json({ ok: false, error: "O Premiere não criou a faixa. O SRT está na pasta VE Legendas: arraste para a timeline." });
     return vb_json({ ok: true });
   } catch (e) { return vb_json({ ok: false, error: String(e) }); }
+}
+
+// ---------- efeito direto (client/core/fxdirect.js) ----------
+// Recria os efeitos guardados nos clips de vídeo selecionados. O Premiere põe o efeito novo em cima dos
+// outros (logo depois de Opacidade e Movimento), por isso a lista entra de trás para a frente.
+// Cada valor é lido de volta; se algo não bater, tira tudo e o painel usa a colagem.
+function vf_top(ti) {
+  var i = 0;
+  while (i < ti.components.numItems && /^AE\.ADBE (Motion|Opacity|Time Remapping)$/.test(ti.components[i].matchName)) i++;
+  return i;
+}
+function vf_near(a, b) { return Math.abs(a - b) <= 1e-4 + Math.abs(b) * 1e-5; }
+function vf_same(p, v) {
+  if (v.c) { var c = p.getColorValue(); return !!c && c[0] === v.c[0] && c[1] === v.c[1] && c[2] === v.c[2] && c[3] === v.c[3]; }
+  var x = p.getValue();
+  if (v.p) return !!x && vf_near(x[0], v.p[0]) && vf_near(x[1], v.p[1]);
+  if (v.b !== undefined) return !!x === v.b;
+  return typeof x === "number" ? vf_near(x, v.n) : Number(x) === v.n;
+}
+function vf_put(p, v) {
+  if (v.c) p.setColorValue(v.c[0], v.c[1], v.c[2], v.c[3], false);
+  else p.setValue(v.p ? v.p : (v.b !== undefined ? v.b : v.n), false);  // parênteses: o ExtendScript lê ? : encadeado ao contrário
+}
+function vf_keys(p, v, plan, anchor, ti) {
+  var inP = Number(ti.inPoint.ticks), dur = Number(vh_subTicks(ti.end.ticks, ti.start.ticks));
+  if (inP > 9e15) throw "timecode muito alto";
+  if (ti.getSpeed && (Math.abs(ti.getSpeed() - 1) > 1e-6 || ti.isSpeedReversed())) throw "clip com velocidade mudada";
+  p.setTimeVarying(true);
+  var want = [];
+  for (var i = 0; i < v.k.length; i++) {
+    var rel = Number(v.k[i].t) - plan.inPt;
+    if (anchor === "end") rel += dur - plan.dur; else if (anchor === "fit") rel = rel * dur / plan.dur;
+    var t = new Time();
+    t.ticks = String(Math.round(inP + rel));
+    p.addKey(t);
+    p.setValueAtKey(t, v.k[i].v, false);
+    p.setInterpolationTypeAtKey(t, v.k[i].h ? 4 : 0, false);
+    want.push(Number(t.ticks));
+  }
+  // tira o keyframe que o Premiere cria sozinho ao ligar a animação
+  var ks = p.getKeys() || [], n = 0;
+  for (var a = ks.length - 1; a >= 0; a--) {
+    for (var b = 0; b < want.length; b++) if (Math.abs(Number(ks[a].ticks) - want[b]) < 1e9) break;
+    if (b === want.length) p.removeKey(ks[a]);
+  }
+  ks = p.getKeys() || [];
+  if (ks.length !== v.k.length) throw "keyframes";
+  for (n = 0; n < ks.length; n++) if (!vf_near(Number(p.getValueAtKey(ks[n])), Number(v.k[n].v))) throw "valor de keyframe";
+}
+// tira os efeitos anotados em list: [{ t: track, s: início, m: [matchNames de cima para baixo], below: componentes abaixo }]
+function vf_take(seq, list) {
+  app.enableQE();
+  var qs = qe.project.getActiveSequence(), left = 0;
+  for (var i = 0; i < list.length; i++) {
+    var L = list[i], tr = seq.videoTracks[L.t], ti = null;
+    for (var c = 0; tr && c < tr.clips.numItems; c++) if (String(tr.clips[c].start.ticks) === L.s) ti = tr.clips[c];
+    var q = ti ? vt_findQE(qs.getVideoTrackAt(L.t), ti) : null;
+    var at = ti ? ti.components.numItems - L.below - L.m.length : -1, ok = !!q && at >= vf_top(ti) && q.numComponents === ti.components.numItems;
+    for (var k = 0; ok && k < L.m.length; k++) if (ti.components[at + k].matchName !== L.m[k]) ok = false;
+    if (!ok) { left++; continue; }
+    for (k = L.m.length - 1; k >= 0; k--) q.getComponentAt(at + k).remove();
+  }
+  return left;
+}
+function vf_remove(id, list) {
+  try {
+    var seq = app.project.activeSequence;
+    if (!seq || seq.sequenceID !== id) return vb_json({ ok: false, error: "Abra a sequência onde o efeito foi aplicado." });
+    var left = vf_take(seq, list);
+    if (left) return vb_json({ ok: false, error: left + " clip(s) mudou de lugar ou de efeitos: tire o efeito no Effect Controls." });
+    return vb_json({ ok: true });
+  } catch (e) { return vb_json({ ok: false, error: String(e) }); }
+}
+function vf_direct(plan, anchor) {
+  var added = [], seq = null, where = "";
+  try {
+    seq = app.project.activeSequence;
+    if (!seq) return vb_json({ ok: false, stop: true, error: "Abra uma sequência na timeline." });
+    app.enableQE();
+    var sel = vt_selected(seq), qs = qe.project.getActiveSequence(), fx = [], i, j;
+    var todo = [];
+    for (i = 0; i < sel.length; i++) if (sel[i].kind === "v") todo.push(sel[i]);
+    if (!todo.length) return vb_json({ ok: false, stop: true, error: "Selecione na timeline os clips de vídeo que vão receber o efeito." });
+    for (i = 0; i < plan.fx.length; i++) {
+      fx[i] = qe.project.getVideoEffectByName(plan.fx[i].n);
+      if (!fx[i]) throw "efeito não encontrado: " + plan.fx[i].n;
+    }
+    for (i = 0; i < todo.length; i++) {
+      var ti = todo[i].ti, q = vt_findQE(qs.getVideoTrackAt(todo[i].t), ti), top = vf_top(ti);
+      if (!q || q.numComponents !== ti.components.numItems) throw "clip";
+      var rec = { t: todo[i].t, s: String(ti.start.ticks), m: [], below: ti.components.numItems - top };
+      added.push(rec);
+      for (j = plan.fx.length - 1; j >= 0; j--) {
+        var F = plan.fx[j], n = ti.components.numItems;
+        q.addVideoEffect(fx[j]);
+        if (ti.components.numItems !== n + 1) throw "o efeito não entrou";
+        var k = ti.components[top];
+        rec.m.unshift(k.matchName);
+        if (k.matchName !== F.m) throw "outro efeito com o mesmo nome";
+        if (k.properties.numItems !== F.count) throw "versão diferente do efeito";
+        for (var x = 0; x < F.ps.length; x++) {
+          var v = F.ps[x], p = k.properties[v.i];
+          where = " (" + F.n + " " + v.i + ")";
+          if (v.k) { vf_keys(p, v, plan, anchor, ti); continue; }
+          if (vf_same(p, v)) continue;
+          vf_put(p, v);
+          if (!vf_same(p, v)) throw "controle " + (p.displayName || v.i);
+        }
+      }
+    }
+    return vb_json({ ok: true, clips: todo.length, seq: seq.name, id: seq.sequenceID, added: added });
+  } catch (e) {
+    var left = 0;
+    try { left = vf_take(seq, added); } catch (e2) { left = 1; }
+    // se não deu para limpar, colar por cima duplicaria o efeito
+    return vb_json({ ok: false, stop: !!left, error: String(e) + where + (left ? " · confira os efeitos do clip" : "") });
+  }
+}
+
+// ======================================================================
+// PARENT (vp_): o clipe filho segue Position, Scale e Rotation do pai.
+// O filho ganha um segundo efeito Motion, calculado: o Premiere desenha só o último Motion, e o
+// primeiro continua guardando os ajustes do próprio filho. Adicionar o efeito é um passo de
+// desfazer (Cmd+Z desfaz o vínculo); o que o script grava dentro dele não entra no histórico,
+// então atualizar o filho não atrapalha o desfazer.
+// ======================================================================
+var VP_MOTION = "AE.ADBE Motion";
+// parâmetros do Motion pela posição (o nome muda com o idioma do Premiere)
+var VP_POS = 0, VP_SCALE = 1, VP_WIDTH = 2, VP_UNIFORM = 3, VP_ROT = 4;
+var VP_COPY = [5, 6, 7, 8, 9, 10];      // âncora, anti-flicker e corte: iguais aos do filho
+
+function vp_time(ticks) { var t = new Time(); t.ticks = String(Math.round(ticks)); return t; }
+
+function vp_motions(clip) {
+  var out = [];
+  for (var i = 0; i < clip.components.numItems; i++) if (clip.components[i].matchName === VP_MOTION) out.push(i);
+  return out;
+}
+function vp_first(clip) { return clip.components[vp_motions(clip)[0]]; }
+function vp_last(clip) { var m = vp_motions(clip); return clip.components[m[m.length - 1]]; }
+
+function vp_clips(seq) {
+  var out = [];
+  for (var t = 0; t < seq.videoTracks.numTracks; t++) {
+    var clips = seq.videoTracks[t].clips;
+    for (var c = 0; c < clips.numItems; c++) out.push({ clip: clips[c], track: t });
+  }
+  return out;
+}
+function vp_media(clip) { try { return clip.projectItem ? String(clip.projectItem.getMediaPath()) : ""; } catch (e) { return ""; } }
+function vp_info(x) {
+  var c = x.clip;
+  return { id: String(c.nodeId), name: String(c.name), track: x.track, start: c.start.seconds, end: c.end.seconds, inPoint: c.inPoint.seconds, media: vp_media(c) };
+}
+
+// onde a fonte do clipe cairia no zero: igual nos pedaços de um mesmo corte
+function vp_offset(clip) { return clip.start.seconds - clip.inPoint.seconds; }
+
+// o pai e os pedaços que o corte criou dele (mesma trilha, mídia e nome; encostados ou no mesmo alinhamento)
+function vp_family(all, p, childId) {
+  var media = vp_media(p.clip), name = String(p.clip.name), same = [], i;
+  for (i = 0; i < all.length; i++) {
+    var x = all[i];
+    if (x.track === p.track && String(x.clip.name) === name && vp_media(x.clip) === media &&
+        String(x.clip.nodeId) !== childId && vp_motions(x.clip).length) same.push(x.clip);
+  }
+  same.sort(function (a, b) { return a.start.seconds - b.start.seconds; });
+  var at = 0;
+  for (i = 0; i < same.length; i++) if (String(same[i].nodeId) === String(p.clip.nodeId)) at = i;
+  var from = at, to = at;
+  while (from > 0 && Math.abs(same[from].start.seconds - same[from - 1].end.seconds) < 0.001) from--;
+  while (to < same.length - 1 && Math.abs(same[to + 1].start.seconds - same[to].end.seconds) < 0.001) to++;
+  var out = [];
+  for (i = 0; i < same.length; i++)
+    if ((i >= from && i <= to) || Math.abs(vp_offset(same[i]) - vp_offset(p.clip)) < 0.001) out.push(same[i]);
+  return out;
+}
+
+// acha o clipe de um vínculo: pelo nodeId; senão (projeto reaberto) pelo nome, mídia e ponto de entrada.
+// loose (só o pai): aceita outro pedaço do mesmo corte, se o que estava vinculado foi apagado
+function vp_find(all, ref, needTwo, loose) {
+  var i, x, best = null, score = 1e18;
+  for (i = 0; i < all.length; i++) if (String(all[i].clip.nodeId) === ref.id && String(all[i].clip.name) === ref.name) return all[i];
+  for (i = 0; i < all.length; i++) {
+    x = all[i];
+    if (String(x.clip.name) !== ref.name || Math.abs(x.clip.inPoint.seconds - ref.inPoint) > 0.001 || vp_media(x.clip) !== ref.media) continue;
+    if (needTwo && vp_motions(x.clip).length < 2) continue;
+    var d = Math.abs(x.clip.start.seconds - ref.start) + Math.abs(x.track - ref.track);
+    if (d < score) { score = d; best = x; }
+  }
+  if (best || !loose) return best;
+  for (i = 0; i < all.length; i++) {
+    x = all[i];
+    if (x.track === ref.track && String(x.clip.name) === ref.name && vp_media(x.clip) === ref.media &&
+        Math.abs(vp_offset(x.clip) - (ref.start - ref.inPoint)) < 0.001) return x;
+  }
+  return null;
+}
+
+function vp_at(prop, ticks) { return prop.isTimeVarying() ? prop.getValueAtTime(vp_time(ticks)) : prop.getValue(); }
+// o instante `seqTicks` da sequência no tempo dos keyframes do clipe
+function vp_local(clip, seqTicks) { return Number(clip.inPoint.ticks) + (seqTicks - Number(clip.start.ticks)); }
+function vp_scaleOf(motion, ticks) {
+  var h = Number(vp_at(motion.properties[VP_SCALE], ticks));
+  if (motion.properties[VP_UNIFORM].getValue()) return h;
+  return Math.sqrt(Math.abs(h * Number(vp_at(motion.properties[VP_WIDTH], ticks))));
+}
+function vp_normalSpeed(clip) { return Math.abs(Number(clip.getSpeed()) - 1) < 0.0001 && !Number(clip.isSpeedReversed()); }
+
+function vp_same(a, b, tol) {
+  if (a instanceof Array) return Math.abs(a[0] - b[0]) <= tol && Math.abs(a[1] - b[1]) <= tol;
+  return Math.abs(a - b) <= tol;
+}
+// quais quadros viram keyframe
+function vp_keep(values, tol, path) {
+  var n = values.length, keep = [0], i;
+  if (path) {
+    // Posição: quadro a quadro enquanto anda (o caminho entre keyframes criados por script faz curva);
+    // um trecho parado fica só com os dois keyframes de cada ponta
+    for (i = 1; i < n - 1; i++) {
+      var still = vp_same(values[i], values[i - 1], tol) && vp_same(values[i], values[i + 1], tol) &&
+        (i < 2 || vp_same(values[i], values[i - 2], tol)) && (i > n - 3 || vp_same(values[i], values[i + 2], tol));
+      if (!still) keep.push(i);
+    }
+  } else {
+    // escala e rotação: a reta entre dois keyframes é exata, então só onde a inclinação muda
+    var from = 0, lo = -1e300, hi = 1e300;
+    for (i = 1; i < n; i++) {
+      var slope = (values[i] - values[from]) / (i - from);
+      if (slope < lo || slope > hi) {
+        from = i - 1;
+        keep.push(from);
+        lo = -1e300; hi = 1e300;
+        slope = values[i] - values[from];
+      }
+      var room = tol / (i - from);
+      if (slope - room > lo) lo = slope - room;
+      if (slope + room < hi) hi = slope + room;
+    }
+  }
+  if (n > 1) keep.push(n - 1);
+  return keep;
+}
+// grava a curva calculada num parâmetro: valor fixo quando não muda, keyframes quando muda
+function vp_write(prop, times, values, tol, path) {
+  var i, fixed = true;
+  for (i = 1; i < values.length; i++) if (!vp_same(values[i], values[0], tol)) { fixed = false; break; }
+  if (prop.isTimeVarying()) prop.setTimeVarying(false);
+  if (fixed) { prop.setValue(values[0], true); return; }
+  prop.setTimeVarying(true);
+  var keep = vp_keep(values, tol, path);
+  for (i = 0; i < keep.length; i++) {
+    var t = vp_time(times[keep[i]]);
+    prop.addKey(t);
+    prop.setValueAtKey(t, values[keep[i]], i === keep.length - 1);
+    prop.setInterpolationTypeAtKey(t, 0, false);
+  }
+}
+
+function vp_reader(prop) {
+  if (!prop.isTimeVarying()) { var value = prop.getValue(); return function () { return value; }; }
+  return function (ticks) { return prop.getValueAtTime(vp_time(ticks)); };
+}
+
+// âncora, anti-flicker e corte do segundo Motion: os mesmos do primeiro
+function vp_copy(own, out, times) {
+  for (var i = 0; i < VP_COPY.length; i++) {
+    var from = own.properties[VP_COPY[i]], to = out.properties[VP_COPY[i]];
+    if (!from.isTimeVarying()) {
+      if (to.isTimeVarying()) to.setTimeVarying(false);
+      to.setValue(from.getValue(), false);
+      continue;
+    }
+    var list = [];
+    for (var j = 0; j < times.length; j++) list.push(from.getValueAtTime(vp_time(times[j])));
+    vp_write(to, times, list, 0.00001, list[0] instanceof Array);
+  }
+}
+
+// transform do filho = movimento do pai desde o vínculo aplicado sobre o movimento do próprio filho.
+// parents: os pedaços do pai em ordem; em cada quadro vale o que está por baixo (ou o anterior)
+function vp_bake(seq, child, parents, ref) {
+  var W = Number(seq.frameSizeHorizontal), H = Number(seq.frameSizeVertical), tb = Number(seq.timebase);
+  var own = vp_first(child), out = vp_last(child);
+  var reads = [], n, pm;
+  for (n = 0; n < parents.length; n++) {
+    pm = vp_last(parents[n]);
+    var even = pm.properties[VP_UNIFORM].getValue();
+    reads.push({
+      from: Number(parents[n].start.ticks), inPoint: Number(parents[n].inPoint.ticks),
+      pos: vp_reader(pm.properties[VP_POS]), high: vp_reader(pm.properties[VP_SCALE]),
+      wide: even ? null : vp_reader(pm.properties[VP_WIDTH]), rot: vp_reader(pm.properties[VP_ROT])
+    });
+  }
+  var ownPos = vp_reader(own.properties[VP_POS]), ownHigh = vp_reader(own.properties[VP_SCALE]),
+      ownWide = vp_reader(own.properties[VP_WIDTH]), ownRot = vp_reader(own.properties[VP_ROT]);
+  var start = Number(child.start.ticks), frames = Math.round((Number(child.end.ticks) - start) / tb);
+  if (frames > 36000) throw new Error("O clipe filho é longo demais (mais de 20 minutos).");
+  var uniform = own.properties[VP_UNIFORM].getValue();
+  var times = [], pos = [], high = [], wide = [], rot = [], i, j, q = 0;
+  for (i = 0; i <= frames; i++) {
+    var at = start + i * tb, ck = vp_local(child, at);
+    while (q < reads.length - 1 && at >= reads[q + 1].from) q++;
+    var P = reads[q], pk = P.inPoint + (at - P.from);
+    var pp = P.pos(pk), cp = ownPos(ck), ph = Number(P.high(pk));
+    var k = (P.wide ? Math.sqrt(Math.abs(ph * Number(P.wide(pk)))) : ph) / ref.s;
+    var turn = Number(P.rot(pk)) - ref.r, a = turn * Math.PI / 180;
+    var dx = cp[0] * W - ref.x, dy = cp[1] * H - ref.y;
+    times.push(ck);
+    pos.push([(pp[0] * W + k * (Math.cos(a) * dx - Math.sin(a) * dy)) / W, (pp[1] * H + k * (Math.sin(a) * dx + Math.cos(a) * dy)) / H]);
+    high.push(k * Number(ownHigh(ck)));
+    if (!uniform) wide.push(k * Number(ownWide(ck)));
+    rot.push(Number(ownRot(ck)) + turn);
+  }
+  out.properties[VP_UNIFORM].setValue(uniform, false);
+  vp_copy(own, out, times);
+  vp_write(out.properties[VP_SCALE], times, high, 0.01, false);
+  if (!uniform) vp_write(out.properties[VP_WIDTH], times, wide, 0.01, false);
+  vp_write(out.properties[VP_ROT], times, rot, 0.01, false);
+  vp_write(out.properties[VP_POS], times, pos, 0.00002, true);      // por último: atualiza o Program
+}
+
+function vp_round(v) {
+  if (v instanceof Array) return Math.round(v[0] * 1e5) + "," + Math.round(v[1] * 1e5);
+  return typeof v === "number" ? String(Math.round(v * 1000)) : String(v);
+}
+// o que um parâmetro vale: keyframes e três pontos entre cada par (pega mudança só de ease).
+// Keyframes a um quadro um do outro não têm meio do caminho para conferir
+function vp_propSig(p, frame) {
+  if (!p.isTimeVarying()) return "=" + vp_round(p.getValue());
+  var k = p.getKeys(), s = "~" + k.length, i, q;
+  for (i = 0; i < k.length; i++) {
+    s += ";" + k[i].ticks + ":" + vp_round(p.getValueAtKey(k[i]));
+    if (!i) continue;
+    var a = Number(k[i - 1].ticks), d = Number(k[i].ticks) - a;
+    if (d <= frame * 1.5) continue;
+    for (q = 1; q < 4; q++) s += "," + vp_round(p.getValueAtTime(vp_time(a + d * q / 4)));
+  }
+  return s;
+}
+function vp_hash(s) {
+  var h = 5381;
+  for (var i = 0; i < s.length; i++) h = ((h * 33) + s.charCodeAt(i)) % 4294967291;
+  return String(h) + "." + s.length;
+}
+// tudo de que o resultado depende
+function vp_inputs(seq, child, parents) {
+  var own = vp_first(child), tb = Number(seq.timebase), s = [seq.frameSizeHorizontal, seq.frameSizeVertical, seq.timebase], i, n;
+  s.push(child.start.ticks, child.end.ticks, child.inPoint.ticks);
+  for (i = 0; i < 11; i++) s.push(vp_propSig(own.properties[i], tb));
+  for (n = 0; n < parents.length; n++) {
+    var pm = vp_last(parents[n]);
+    s.push(parents[n].start.ticks, parents[n].inPoint.ticks);
+    for (i = 0; i < 5; i++) s.push(vp_propSig(pm.properties[i], tb));
+  }
+  return vp_hash(s.join("|"));
+}
+// o que está gravado no segundo Motion (amostra): se mudou por fora, recalcula
+function vp_output(child) {
+  var out = vp_last(child), a = Number(child.inPoint.ticks), d = Number(child.end.ticks) - Number(child.start.ticks), s = [], i, q;
+  var ids = [VP_POS, VP_SCALE, VP_ROT];
+  for (i = 0; i < ids.length; i++) {
+    var p = out.properties[ids[i]];
+    if (!p.isTimeVarying()) { s.push("=" + vp_round(p.getValue())); continue; }
+    s.push(p.getKeys().length);
+    for (q = 0; q <= 4; q++) s.push(vp_round(p.getValueAtTime(vp_time(a + Math.floor(d * q / 4)))));
+  }
+  return vp_hash(s.join("|"));
+}
+
+// muda a cada edição do usuário (e ao trocar de sequência): o painel só confere tudo quando muda
+function vp_stamp() {
+  try {
+    var seq = app.project.activeSequence;
+    if (!seq) return vb_json({ ok: true, stamp: "" });
+    app.enableQE();
+    return vb_json({ ok: true, stamp: String(seq.sequenceID) + ":" + qe.project.undoStackIndex() });
+  } catch (e) { return vb_json({ ok: false, error: String(e.message || e) }); }
+}
+
+// seleção e clipes que podem ser pai (os que cruzam com ela no tempo)
+function vp_pick() {
+  try {
+    var seq = app.project.activeSequence;
+    if (!seq) return vb_json({ ok: false, error: "Abra uma sequência na timeline." });
+    var all = vp_clips(seq), sel = [], others = [], i, j;
+    for (i = 0; i < all.length; i++) if (all[i].clip.isSelected() && vp_motions(all[i].clip).length) sel.push(vp_info(all[i]));
+    for (i = 0; i < all.length && sel.length; i++) {
+      var c = all[i].clip;
+      if (!vp_motions(c).length || others.length >= 40) continue;
+      for (j = 0; j < sel.length; j++)
+        if (c.start.seconds < sel[j].end - 0.001 && c.end.seconds > sel[j].start + 0.001) { others.push(vp_info(all[i])); break; }
+    }
+    return vb_json({ ok: true, seq: String(seq.sequenceID), name: String(seq.name), selected: sel, clips: others });
+  } catch (e) { return vb_json({ ok: false, error: String(e.message || e) }); }
+}
+
+// vincula os filhos ao pai; o quadro de referência é o do playhead (se cair nos dois) ou o começo do filho
+function vp_link(seqId, childIds, parentId) {
+  var done = [];
+  try {
+    var seq = app.project.activeSequence;
+    if (!seq || String(seq.sequenceID) !== seqId) return vb_json({ ok: false, error: "A sequência mudou. Tente de novo." });
+    app.enableQE();
+    var qs = qe.project.getActiveSequence(), all = vp_clips(seq), tb = Number(seq.timebase), i, j;
+    var byId = {};
+    for (i = 0; i < all.length; i++) byId[String(all[i].clip.nodeId)] = all[i];
+    var p = byId[parentId];
+    if (!p || !vp_motions(p.clip).length) return vb_json({ ok: false, error: "Não achei o clipe pai." });
+    if (!vp_normalSpeed(p.clip)) return vb_json({ ok: false, error: "O pai está com velocidade alterada: ainda não dá para seguir." });
+    for (i = 0; i < childIds.length; i++) {
+      var x = byId[childIds[i]];
+      if (!x || childIds[i] === parentId) continue;
+      var child = x.clip;
+      if (!vp_motions(child).length) continue;
+      if (!vp_normalSpeed(child)) return vb_json({ ok: false, links: done, error: '"' + child.name + '" está com velocidade alterada: ainda não dá.' });
+      var cs = Number(child.start.ticks), ce = Number(child.end.ticks), ps = Number(p.clip.start.ticks), pe = Number(p.clip.end.ticks);
+      var at = Number(seq.getPlayerPosition().ticks);
+      if (at < cs || at >= ce || at < ps || at >= pe) at = Math.min(Math.max(cs, ps), pe - tb);
+      var W = Number(seq.frameSizeHorizontal), H = Number(seq.frameSizeVertical), pm = vp_last(p.clip), pk = vp_local(p.clip, at);
+      var pp = vp_at(pm.properties[VP_POS], pk);
+      var ref = { x: pp[0] * W, y: pp[1] * H, s: vp_scaleOf(pm, pk) || 100, r: Number(vp_at(pm.properties[VP_ROT], pk)) };
+      if (vp_motions(child).length < 2) {
+        var qt = qs.getVideoTrackAt(x.track), qc = null;
+        for (j = 0; j < qt.numItems; j++) {
+          var it = qt.getItemAt(j);
+          if (it && it.type === "Clip" && String(it.start.ticks) === String(child.start.ticks)) { qc = it; break; }
+        }
+        if (!qc) return vb_json({ ok: false, links: done, error: "Não achei o clipe na timeline: " + child.name });
+        qc.addVideoEffect(qe.project.getVideoEffectByName(vp_first(child).displayName));
+        if (vp_motions(child).length < 2) return vb_json({ ok: false, links: done, error: "O Premiere não aceitou o segundo Motion em " + child.name + "." });
+      }
+      var family = vp_family(all, p, String(child.nodeId));
+      vp_bake(seq, child, family, ref);
+      done.push({ seq: seqId, child: vp_info(x), parent: vp_info(p), ref: ref, sig: vp_inputs(seq, child, family), out: vp_output(child) });
+    }
+    return vb_json({ ok: true, links: done });
+  } catch (e) { return vb_json({ ok: false, links: done, error: String(e.message || e) }); }
+}
+
+// confere cada vínculo da sequência ativa e recalcula o que mudou (ou tudo, com force).
+// records: na ordem pai → filho; state: ok | sem-motion (desfeito) | sem-filho | sem-pai | solto | erro
+function vp_sync(records, force) {
+  try {
+    var seq = app.project.activeSequence;
+    if (!seq) return vb_json({ ok: true, seq: "", links: [] });
+    var seqId = String(seq.sequenceID), all = null, out = [], claimed = {}, alive = [];
+    for (var i = 0; i < records.length; i++) {
+      var r = records[i], res = { key: r.key };
+      if (r.seq !== seqId) continue;
+      if (!all) all = vp_clips(seq);
+      var c = vp_find(all, r.child, true) || vp_find(all, r.child, false);
+      var p = vp_find(all, r.parent, false, true);
+      if (!c) { res.state = "sem-filho"; out.push(res); continue; }
+      claimed[String(c.clip.nodeId)] = true;
+      if (!r.off) alive.push({ key: r.key, c: c });
+      res.child = vp_info(c);
+      if (p) res.parent = vp_info(p);
+      if (vp_motions(c.clip).length < 2) { res.state = "sem-motion"; out.push(res); continue; }
+      if (!p) { res.state = "sem-pai"; out.push(res); continue; }
+      try {
+        var now = vp_output(c.clip);
+        // desvinculado: só volta a valer se o efeito for o mesmo que gravamos (desfazer do desvincular)
+        if (r.off && now !== r.out) { res.state = "solto"; out.push(res); continue; }
+        var family = vp_family(all, p, String(c.clip.nodeId));
+        var sig = vp_inputs(seq, c.clip, family);
+        if (!vp_normalSpeed(c.clip) || !vp_normalSpeed(p.clip)) throw new Error("velocidade alterada");
+        if (force || sig !== r.sig || now !== r.out) {
+          vp_bake(seq, c.clip, family, r.ref);
+          now = vp_output(c.clip);
+          res.baked = true;
+        }
+        res.state = "ok"; res.sig = sig; res.out = now;
+      } catch (e2) { res.state = "erro"; res.error = String(e2.message || e2); }
+      out.push(res);
+    }
+    // filho cortado: a outra metade leva o segundo Motion e precisa seguir o mesmo pai
+    var born = [];
+    for (i = 0; i < alive.length; i++) {
+      var kid = alive[i].c;
+      for (var j = 0; j < all.length; j++) {
+        var y = all[j];
+        if (y.track !== kid.track || claimed[String(y.clip.nodeId)] || String(y.clip.name) !== String(kid.clip.name)) continue;
+        if (Math.abs(vp_offset(y.clip) - vp_offset(kid.clip)) > 0.001 || vp_media(y.clip) !== vp_media(kid.clip)) continue;
+        if (vp_motions(y.clip).length < 2) continue;
+        claimed[String(y.clip.nodeId)] = true;
+        born.push({ from: alive[i].key, child: vp_info(y) });
+      }
+    }
+    return vb_json({ ok: true, seq: seqId, links: out, born: born });
+  } catch (e) { return vb_json({ ok: false, error: String(e.message || e) }); }
+}
+
+// tira o segundo Motion: o filho volta ao próprio movimento (um passo de desfazer)
+function vp_unlink(seqId, childId) {
+  try {
+    var seq = app.project.activeSequence;
+    if (!seq || String(seq.sequenceID) !== seqId) return vb_json({ ok: false, error: "A sequência mudou. Tente de novo." });
+    app.enableQE();
+    var all = vp_clips(seq);
+    for (var i = 0; i < all.length; i++) {
+      var clip = all[i].clip;
+      if (String(clip.nodeId) !== childId) continue;
+      var m = vp_motions(clip);
+      if (m.length < 2) return vb_json({ ok: true });
+      var qt = qe.project.getActiveSequence().getVideoTrackAt(all[i].track);
+      for (var j = 0; j < qt.numItems; j++) {
+        var it = qt.getItemAt(j);
+        if (!it || it.type !== "Clip" || String(it.start.ticks) !== String(clip.start.ticks)) continue;
+        var out = vp_output(clip);
+        it.getComponentAt(m[m.length - 1]).remove();
+        if (vp_motions(clip).length >= m.length) return vb_json({ ok: false, error: "O Premiere não removeu o efeito." });
+        return vb_json({ ok: true, out: out });
+      }
+    }
+    return vb_json({ ok: false, error: "Não achei o clipe na timeline." });
+  } catch (e) { return vb_json({ ok: false, error: String(e.message || e) }); }
+}
+
+// ======================================================================
+// TRACK (vr_): o painel rastreia o vídeo original (ve-track) e faz as contas; aqui ficam a leitura
+// dos clipes e a gravação. Gravar = um segundo Motion, como no Parent: Cmd+Z tira.
+// ======================================================================
+var VR_NULL = "VE null";
+
+function vr_stillName(path) { return /\.(png|jpe?g|tiff?|psd|gif|bmp|ai|svg|webp|heic|exr|tga|dpx)$/i.test(path); }
+function vr_info(x) {
+  var c = x.clip;
+  return { id: String(c.nodeId), name: String(c.name), track: x.track, start: Number(c.start.ticks), end: Number(c.end.ticks), inPoint: Number(c.inPoint.ticks), media: vp_media(c) };
+}
+function vr_find(all, ref) {
+  var i, c, other = null;
+  for (i = 0; i < all.length; i++) {
+    c = all[i].clip;
+    if (String(c.name) !== ref.name) continue;
+    if (String(c.nodeId) === ref.id) return all[i];
+    if (all[i].track === ref.track && Number(c.start.ticks) === ref.start) other = all[i];
+  }
+  return other;
+}
+function vr_active(seqId) {
+  var seq = app.project.activeSequence;
+  return seq && String(seq.sequenceID) === seqId ? seq : null;
+}
+var VR_OTHER = "Este rastreio é de outra sequência. Abra aquela sequência ou rastreie de novo.";
+
+// o Motion quadro a quadro: [x, y, escala, largura, rotação, âncora x, âncora y]
+function vr_motion(clip, motion, from, count, tb) {
+  var even = motion.properties[VP_UNIFORM].getValue();
+  var pos = vp_reader(motion.properties[VP_POS]), high = vp_reader(motion.properties[VP_SCALE]),
+      wide = even ? null : vp_reader(motion.properties[VP_WIDTH]), rot = vp_reader(motion.properties[VP_ROT]),
+      anchor = vp_reader(motion.properties[5]), out = [];
+  for (var i = 0; i < count; i++) {
+    var k = vp_local(clip, from + i * tb), p = pos(k), h = Number(high(k)), a = anchor(k);
+    out.push([p[0], p[1], h, wide ? Number(wide(k)) : h, Number(rot(k)), a[0], a[1]]);
+  }
+  return out;
+}
+function vr_frames(clip, tb) { return Math.round((Number(clip.end.ticks) - Number(clip.start.ticks)) / tb); }
+
+// "Scale to Frame Size" encaixa a imagem sem mudar o Scale do Motion; só o QE conta
+function vr_toFrame(x) {
+  try {
+    app.enableQE();
+    var qt = qe.project.getActiveSequence().getVideoTrackAt(x.track);
+    for (var j = 0; j < qt.numItems; j++) {
+      var it = qt.getItemAt(j);
+      if (it && it.type === "Clip" && String(it.start.ticks) === String(x.clip.start.ticks)) return !!it.scaleToFrameSize;
+    }
+  } catch (e) {}
+  return false;
+}
+
+// o vídeo debaixo do playhead: o selecionado, senão o de cima
+function vr_grab() {
+  try {
+    var seq = app.project.activeSequence;
+    if (!seq) return vb_json({ ok: false, error: "Abra uma sequência na timeline." });
+    var tb = Number(seq.timebase), at = Math.floor(Number(seq.getPlayerPosition().ticks) / tb + 0.001) * tb;
+    var all = vp_clips(seq), top = null, sel = null, i, c, media;
+    for (i = 0; i < all.length; i++) {
+      c = all[i].clip;
+      if (at < Number(c.start.ticks) || at >= Number(c.end.ticks) || !vp_motions(c).length || c.disabled) continue;
+      media = vp_media(c);
+      if (!media || vr_stillName(media)) continue;
+      if (!top || all[i].track > top.track) top = all[i];
+      if (c.isSelected() && (!sel || all[i].track > sel.track)) sel = all[i];
+    }
+    var x = sel || top;
+    if (!x) return vb_json({ ok: false, error: "Pare o playhead em cima de um vídeo (não vale imagem, título nem sequência aninhada)." });
+    if (!vp_normalSpeed(x.clip)) return vb_json({ ok: false, error: '"' + x.clip.name + '" está com velocidade alterada ou invertida: ainda não dá para rastrear.' });
+    return vb_json({ ok: true, seq: String(seq.sequenceID), W: Number(seq.frameSizeHorizontal), H: Number(seq.frameSizeVertical), tb: tb, at: at, clip: vr_info(x) });
+  } catch (e) { return vb_json({ ok: false, error: String(e.message || e) }); }
+}
+
+// o Motion do clipe rastreado em todos os quadros: o próprio (1º) e o que aparece (último)
+function vr_sample(seqId, ref) {
+  try {
+    var seq = vr_active(seqId);
+    if (!seq) return vb_json({ ok: false, error: VR_OTHER });
+    var x = vr_find(vp_clips(seq), ref);
+    if (!x) return vb_json({ ok: false, error: "O clipe rastreado saiu do lugar ou foi apagado. Rastreie de novo." });
+    var tb = Number(seq.timebase), c = x.clip, start = Number(c.start.ticks), count = vr_frames(c, tb), two = vp_motions(c).length > 1;
+    if (count > 36000) return vb_json({ ok: false, error: "O clipe é longo demais (mais de 20 minutos)." });
+    var own = vr_motion(c, vp_first(c), start, count, tb);
+    return vb_json({ ok: true, clip: vr_info(x), count: count, own: own, shown: two ? vr_motion(c, vp_last(c), start, count, tb) : null,
+      second: two ? vp_output(c) : "", toFrame: vr_toFrame(x) });
+  } catch (e) { return vb_json({ ok: false, error: String(e.message || e) }); }
+}
+
+// marcação no Program Monitor: o quadro do clipe sob o playhead e o Motion que o desenha ali
+function vr_at(seqId, ref, wantFit) {
+  try {
+    var seq = vr_active(seqId);
+    if (!seq) return vb_json({ ok: false, error: VR_OTHER });
+    var x = vr_find(vp_clips(seq), ref);
+    if (!x) return vb_json({ ok: false, error: "O clipe rastreado saiu do lugar ou foi apagado." });
+    var tb = Number(seq.timebase), c = x.clip, start = Number(c.start.ticks), end = Number(c.end.ticks);
+    var at = Math.floor(Number(seq.getPlayerPosition().ticks) / tb + 0.001) * tb, inside = at >= start && at < end;
+    var out = { ok: true, k: Math.round((at - start) / tb), inside: inside, count: vr_frames(c, tb), inPoint: Number(c.inPoint.ticks),
+      motion: inside ? vr_motion(c, vp_last(c), at, 1, tb)[0] : null };
+    if (wantFit) out.toFrame = vr_toFrame(x);
+    return vb_json(out);
+  } catch (e) { return vb_json({ ok: false, error: String(e.message || e) }); }
+}
+
+// leva o playhead a um instante da sequência (só se ela ainda for a ativa)
+function vr_seek(seqId, ticks) {
+  try {
+    var seq = vr_active(seqId);
+    if (!seq) return vb_json({ ok: false, error: VR_OTHER });
+    seq.setPlayerPosition(String(Math.round(ticks)));
+    return vb_json({ ok: true });
+  } catch (e) { return vb_json({ ok: false, error: String(e.message || e) }); }
+}
+
+// os clipes selecionados que cruzam o trecho rastreado [a, b), com o movimento próprio deles
+function vr_targets(seqId, trackedId, a, b) {
+  try {
+    var seq = vr_active(seqId);
+    if (!seq) return vb_json({ ok: false, error: VR_OTHER });
+    var all = vp_clips(seq), tb = Number(seq.timebase), out = [], own = false, i, c;
+    for (i = 0; i < all.length; i++) {
+      c = all[i].clip;
+      if (!c.isSelected() || !vp_motions(c).length) continue;
+      if (String(c.nodeId) === trackedId) { own = true; continue; }
+      if (Number(c.start.ticks) >= b || Number(c.end.ticks) <= a) continue;
+      var count = vr_frames(c, tb);
+      if (count > 36000) return vb_json({ ok: false, error: '"' + c.name + '" é longo demais (mais de 20 minutos).' });
+      var info = vr_info(all[i]);
+      info.count = count;
+      info.own = vr_motion(c, vp_first(c), Number(c.start.ticks), count, tb);
+      info.second = vp_motions(c).length > 1 ? vp_output(c) : "";
+      out.push(info);
+    }
+    if (!out.length) return vb_json({ ok: false, error: own ? "Selecione o clipe que vai seguir. Para firmar o próprio vídeo rastreado, use Travar ou Suavizar." :
+      "Selecione na timeline o clipe que vai seguir, num trecho que cruze o rastreado." });
+    return vb_json({ ok: true, clips: out });
+  } catch (e) { return vb_json({ ok: false, error: String(e.message || e) }); }
+}
+
+// grava os valores (um [x, y, escala, largura, rotação] por quadro) em cada clipe.
+// Cria o segundo Motion; reaproveita o que já é nosso (ours[i] = assinatura gravada); o de outra
+// origem não é tocado. first: clipe null, grava no próprio Motion
+function vr_write(seqId, items, ours, first) {
+  var done = [];
+  try {
+    var seq = vr_active(seqId);
+    if (!seq) return vb_json({ ok: false, error: VR_OTHER });
+    app.enableQE();
+    var qs = qe.project.getActiveSequence(), all = vp_clips(seq), tb = Number(seq.timebase), i, j, n, list = [];
+    for (n = 0; n < items.length; n++) {
+      var x = vr_find(all, items[n]);
+      if (!x) return vb_json({ ok: false, error: "Não achei o clipe " + items[n].name + " na timeline." });
+      if (vr_frames(x.clip, tb) !== items[n].values.length) return vb_json({ ok: false, error: '"' + items[n].name + '" mudou de tamanho. Clique de novo.' });
+      if (!vp_normalSpeed(x.clip)) return vb_json({ ok: false, error: '"' + items[n].name + '" está com velocidade alterada: ainda não dá.' });
+      if (!first && vp_motions(x.clip).length > 1) {
+        var mine = false, sig = vp_output(x.clip);
+        for (i = 0; i < ours.length; i++) if (ours[i] === sig) mine = true;
+        if (!mine) return vb_json({ ok: false, error: '"' + items[n].name + '" já tem um segundo Motion (do Parent ou feito à mão). Tire antes e clique de novo.' });
+      }
+      list.push(x);
+    }
+    for (n = 0; n < items.length; n++) {
+      var clip = list[n].clip, values = items[n].values;
+      if (!first && vp_motions(clip).length < 2) {
+        var qt = qs.getVideoTrackAt(list[n].track), qc = null;
+        for (j = 0; j < qt.numItems; j++) {
+          var it = qt.getItemAt(j);
+          if (it && it.type === "Clip" && String(it.start.ticks) === String(clip.start.ticks)) { qc = it; break; }
+        }
+        if (!qc) return vb_json({ ok: false, done: done, error: "Não achei o clipe na timeline: " + clip.name });
+        qc.addVideoEffect(qe.project.getVideoEffectByName(vp_first(clip).displayName));
+        if (vp_motions(clip).length < 2) return vb_json({ ok: false, done: done, error: "O Premiere não aceitou o segundo Motion em " + clip.name + "." });
+      }
+      var own = vp_first(clip), out = first ? own : vp_last(clip), times = [], pos = [], high = [], wide = [], rot = [], even = true;
+      var start = Number(clip.start.ticks);
+      for (i = 0; i < values.length; i++) {
+        var v = values[i];
+        times.push(vp_local(clip, start + i * tb));
+        pos.push([v[0], v[1]]); high.push(v[2]); wide.push(v[3]); rot.push(v[4]);
+        if (Math.abs(v[2] - v[3]) > 0.005) even = false;
+      }
+      if (!first) vp_copy(own, out, times);
+      out.properties[VP_UNIFORM].setValue(even, false);
+      vp_write(out.properties[VP_SCALE], times, high, 0.01, false);
+      if (!even) vp_write(out.properties[VP_WIDTH], times, wide, 0.01, false);
+      vp_write(out.properties[VP_ROT], times, rot, 0.01, false);
+      vp_write(out.properties[VP_POS], times, pos, 0.00002, true);
+      done.push({ id: String(clip.nodeId), name: String(clip.name), out: first ? "" : vp_output(clip) });
+    }
+    return vb_json({ ok: true, done: done });
+  } catch (e) { return vb_json({ ok: false, done: done, error: String(e.message || e) }); }
+}
+
+// um clipe vazio (Transparent Video) na primeira trilha livre acima do rastreado, no trecho [a, b)
+function vr_null(seqId, above, a, b) {
+  try {
+    var seq = vr_active(seqId);
+    if (!seq) return vb_json({ ok: false, error: VR_OTHER });
+    app.enableQE();
+    var root = app.project.rootItem, item = null, had = {}, i;
+    for (i = 0; i < root.children.numItems; i++) {
+      had[root.children[i].nodeId] = 1;
+      if (String(root.children[i].name) === VR_NULL) item = root.children[i];
+    }
+    if (!item) {
+      qe.project.newTransparentVideo(Number(seq.frameSizeHorizontal), Number(seq.frameSizeVertical), Number(seq.timebase), 1, 1);
+      for (i = 0; i < root.children.numItems; i++) if (!had[root.children[i].nodeId]) item = root.children[i];
+      if (!item) return vb_json({ ok: false, error: "O Premiere não criou o clipe vazio. Crie um em File > New > Transparent Video, selecione-o e use Seguir." });
+      item.name = VR_NULL;
+    }
+    var t0 = a / 254016000000, t1 = b / 254016000000, free = -1, t;
+    for (t = above + 1; t < 99; t++) {
+      if (t >= seq.videoTracks.numTracks) vb_ensureTracks(seq, "v", t + 1);
+      if (t >= seq.videoTracks.numTracks) break;
+      if (vh_free(seq.videoTracks[t], t0, t1)) { free = t; break; }
+    }
+    if (free < 0) return vb_json({ ok: false, error: "Não achei trilha de vídeo livre acima do clipe." });
+    var track = seq.videoTracks[free], made = null;
+    track.overwriteClip(item, vp_time(a));
+    for (i = 0; i < track.clips.numItems; i++) if (Math.abs(Number(track.clips[i].start.ticks) - a) < 1000) made = track.clips[i];
+    if (!made) return vb_json({ ok: false, error: "O Premiere não pôs o clipe vazio na timeline." });
+    made.end = vp_time(b);
+    var all = vp_clips(seq), info = null;
+    for (i = 0; i < all.length; i++) {
+      var c = all[i].clip;
+      if (c.isSelected()) c.setSelected(false, false);
+      if (all[i].track === free && Number(c.start.ticks) === Number(made.start.ticks)) info = vr_info(all[i]);
+    }
+    made.setSelected(true, true);
+    info.count = vr_frames(made, Number(seq.timebase));
+    return vb_json({ ok: true, clip: info });
+  } catch (e) { return vb_json({ ok: false, error: String(e.message || e) }); }
+}
+
+// tira o segundo Motion dos clipes selecionados (um passo de desfazer por clipe)
+function vr_remove(seqId) {
+  try {
+    var seq = app.project.activeSequence;
+    if (!seq) return vb_json({ ok: false, error: "Abra uma sequência na timeline." });
+    app.enableQE();
+    var all = vp_clips(seq), names = [];
+    for (var i = 0; i < all.length; i++) {
+      var clip = all[i].clip, m = vp_motions(clip);
+      if (!clip.isSelected() || m.length < 2) continue;
+      var qt = qe.project.getActiveSequence().getVideoTrackAt(all[i].track);
+      for (var j = 0; j < qt.numItems; j++) {
+        var it = qt.getItemAt(j);
+        if (!it || it.type !== "Clip" || String(it.start.ticks) !== String(clip.start.ticks)) continue;
+        it.getComponentAt(m[m.length - 1]).remove();
+        if (vp_motions(clip).length < m.length) names.push(String(clip.name));
+        break;
+      }
+    }
+    if (!names.length) return vb_json({ ok: false, error: "Selecione o clipe que tem o segundo Motion." });
+    return vb_json({ ok: true, names: names });
+  } catch (e) { return vb_json({ ok: false, error: String(e.message || e) }); }
 }

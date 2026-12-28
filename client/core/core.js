@@ -17,6 +17,7 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var cep = window.__adobe_cep__;
+  var UXP = window.VE_UXP || null;           // painel UXP: core/uxp.js faz o papel do Node
   var DEMO = typeof require !== 'function'; // aberto num navegador comum: só pré-visualização
 
   var node = {}, EXT_DIR = '', HOME = '', WIN = false;
@@ -27,7 +28,7 @@
     node.cp = require('child_process');
     WIN = process.platform === 'win32';
     // no Windows o endereço vem como /C:/...
-    EXT_DIR = node.path.resolve(node.path.dirname(decodeURIComponent(location.pathname).replace(/^\/([A-Za-z]:)/, '$1')), '..');
+    EXT_DIR = UXP ? UXP.ext : node.path.resolve(node.path.dirname(decodeURIComponent(location.pathname).replace(/^\/([A-Za-z]:)/, '$1')), '..');
     HOME = node.os.homedir();
   }
 
@@ -59,9 +60,27 @@
   }
 
   // ExtendScript
+  // O motor de script do Premiere é um só para todos os painéis: enquanto um script (nosso ou de outra
+  // extensão) não termina, nenhuma chamada volta. Passados SLOW ms o Hub avisa; respondeu, o aviso sai.
+  var SLOW = 15000, late = 0, slowSubs = [];
+  function slowChanged() {
+    var slow = late > 0, box = $('stuck');
+    if (box) box.hidden = !slow;
+    if ($('dot')) $('dot').classList.toggle('off', slow);
+    if ($('conn')) $('conn').textContent = slow ? 'SEM RESPOSTA' : 'ONLINE';
+    slowSubs.forEach(function (f) { f(slow); });
+  }
+  function onSlow(f) { slowSubs.push(f); f(late > 0); }
   function jsx(code) {
     if (DEMO) return Promise.resolve('');
-    return new Promise(function (res) { cep.evalScript(code, res); });
+    return new Promise(function (res) {
+      var isLate = false, timer = setTimeout(function () { isLate = true; if (++late === 1) slowChanged(); }, SLOW);
+      cep.evalScript(code, function (out) {
+        clearTimeout(timer);
+        if (isLate && --late === 0) slowChanged();
+        res(out);
+      });
+    });
   }
   // chama uma função do host.jsx com argumentos JS e devolve o JSON já lido
   function call(fn) {
@@ -86,6 +105,7 @@
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     var s = window.getSelection && window.getSelection();
     if (s) s.removeAllRanges();
+    if (window.VE_APP) window.VE_APP.post({ t: 'release' });
   }
 
   function askName(title, value, info) {
@@ -112,6 +132,9 @@
   var tabs = [], current = null;
   var HUB_FILE = DEMO ? '' : node.path.join(dataDir('VE_HUB'), 'hub.json');
   var hub = loadJSON(HUB_FILE, { tab: '' });
+
+  // lê ou grava uma opção geral do Hub (hub.json)
+  function hubPref(k, v) { if (v !== undefined) { hub[k] = v; saveJSON(HUB_FILE, hub); } return hub[k]; }
 
   function tab(def) { tabs.push(def); }
   // barra fixa no rodapé, visível em todas as abas
@@ -192,6 +215,7 @@
   }
 
   function start() {
+    if (window.VE.OUT) return window.VE.showOut();      // o Hub está na janela separada
     var nav = $('hubtabs'), pages = $('pages');
     tabs.forEach(function (def) {
       var btn = document.createElement('button');
@@ -217,6 +241,7 @@
     document.querySelector('.ver').addEventListener('dblclick', function () {
       if (DEMO) return location.reload();
       var file = node.path.join(EXT_DIR, 'host', 'host.jsx').replace(/\\/g, '/');
+      if (UXP) return location.reload();
       cep.evalScript('$.evalFile(' + JSON.stringify(file) + ')', function () { location.reload(); });
     });
     document.addEventListener('mouseup', function (e) {
@@ -232,9 +257,8 @@
   }
 
   // ---------- aviso de versão nova ----------
-  // Lê a última Release do GitHub (uma vez por dia). Defina o repositório quando ele existir,
-  // ex.: 'vinyedits/VE_HUB'. Vazio = não procura.
-  var GITHUB_REPO = '';
+  // Lê a última Release do GitHub (uma vez por dia). Vazio = não procura.
+  var GITHUB_REPO = 'viny-editor/VE_HUB';
   function versionOf() {
     var m = /ExtensionBundleVersion="([^"]+)"/.exec(DEMO ? '' : node.fs.readFileSync(node.path.join(EXT_DIR, 'CSXS', 'manifest.xml'), 'utf8'));
     return m ? m[1] : '0';
@@ -267,6 +291,10 @@
   // ajudante do sistema (clipboard, teclas e menus do Premiere):
   // Mac: bin/clipboard.js (JXA) · Windows: bin/win/helper.ps1 (argumentos em JSON na variável VE_ARGS)
   function helper(args, timeout) {
+    if (window.VE.fastPaste) return window.VE.fastPaste(args).then(function (r) { return r === null ? slowHelper(args, timeout) : r; });
+    return slowHelper(args, timeout);
+  }
+  function slowHelper(args, timeout) {
     var p;
     if (WIN) {
       var env = Object.assign({}, process.env, { VE_ARGS: JSON.stringify(args) });
@@ -281,6 +309,23 @@
       return out;
     });
   }
+
+  // No UXP o disco só pode ser lido de forma assíncrona: peek busca antes o que as funções *Sync vão ler.
+  // No CEP não faz nada. o: { deep: subpastas também }
+  function peek(paths, o) { return UXP ? UXP.peek(paths, o) : Promise.resolve(); }
+  // janela de escolher arquivo ou pasta: { save, dirs, title, start, types, name } → caminho ou ''
+  function pick(o) {
+    if (UXP) return UXP.pick(o);
+    var d = window.cep && window.cep.fs, res = null;
+    try {
+      if (d) res = o.save ? d.showSaveDialogEx(o.title, o.start, o.types || [], o.name || '') : d.showOpenDialogEx(false, !!o.dirs, o.title, o.start, o.types || []);
+    } catch (e) { res = null; }
+    var p = res && res.data;
+    return Promise.resolve(p && p.length ? String(typeof p === 'string' ? p : p[0]) : '');
+  }
+  function fileURL(p) { return (window.VE_APP ? window.VE_APP.origin : UXP ? 'vefile://' : 'file://') + encodeURI(p).replace(/#/g, '%23').replace(/\?/g, '%3F'); }
+  // o mesmo, pronto para tocar ou pintar (no painel UXP o arquivo é lido antes)
+  function loadURL(p) { return UXP && !window.VE_APP ? UXP.blob(p) : Promise.resolve(fileURL(p)); }
 
   // onde procurar programas de linha de comando (ffmpeg, yt-dlp...)
   function binDirs() {
@@ -323,6 +368,7 @@
     return run('/usr/bin/open', ['-R', file]);
   }
   function clipboardText() {
+    if (UXP) return UXP.clip();
     return WIN ? run('powershell.exe', ['-NoProfile', '-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Clipboard -Raw'], { windowsHide: true })
       : run('/usr/bin/pbpaste', []);
   }
@@ -345,11 +391,15 @@
   }
 
   window.VE = {
+    onSlow: onSlow,
     helper: helper, ffmpeg: ffmpeg, dock: dock, WIN: WIN, which: which, toolEnv: toolEnv,
+    UXP: UXP, peek: peek, pick: pick, loadURL: loadURL,
     openURL: openURL, reveal: reveal, clipboardText: clipboardText, zip: zip, unzip: unzip, copyDir: copyDir,
     DEMO: DEMO, node: node, EXT_DIR: EXT_DIR, HOME: HOME,
     pad: pad, esc: esc, sleep: sleep, dataDir: dataDir, loadJSON: loadJSON, saveJSON: saveJSON,
     jsx: jsx, call: call, run: run, releaseFocus: releaseFocus, askName: askName,
-    tab: tab, open: open, start: start
+    tab: tab, open: open, start: start, hub: hubPref,
+    // endereço de um arquivo do disco para usar em imagem ou áudio
+    fileURL: fileURL
   };
 })();

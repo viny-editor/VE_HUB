@@ -11,8 +11,10 @@
 <body>
   <div class="chrome">
     <div class="brand"><i></i>Viny Edits Hub</div>
-    <span class="ver" title="Duplo clique para recarregar">v1.19</span>
+    <span class="ver" title="Duplo clique para recarregar">v1.26</span>
     <span class="spacer"></span>
+    <button class="ib top" id="pin" hidden title="Sempre na frente — Mantém esta janela sobre o Premiere"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h6M8 3v5l-3 3.5h10L12 8V3M10 11.5V17"/></svg></button>
+    <button class="ib top" id="popout" hidden title="Janela separada — Abre o Hub fora do Premiere, como um aplicativo"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4H4v12h12v-4"/><path d="M11 3h6v6M17 3l-7.5 7.5"/></svg></button>
   </div>
 
   <!-- abas: preenchidas pelos módulos em client/tabs/<nome>/ -->
@@ -21,9 +23,12 @@
 
   <footer id="dock"></footer>
 
+  <div class="stuck" id="stuck" hidden><b>O Premiere não está respondendo.</b>Se ele não estiver processando nada, salve o projeto e reinicie o Premiere.</div>
+
   <div class="status">
     <span><span class="dot" id="dot"></span><span id="conn">ONLINE</span></span>
     <span id="host">PPRO</span>
+    <span id="dcord" class="flink" title="Status no Discord">DISCORD</span>
     <span class="spacer"></span>
     <span id="foot"></span>
     <span class="upd" id="upd" hidden title="Abrir a página da versão nova"></span>
@@ -44,7 +49,27 @@
     </form>
   </div>
 
+  <div id="dcordBox" class="overlay" hidden>
+    <div class="panel dialog">
+      <div class="panel-bar"><span>Status no Discord</span><span class="deco link" data-d="close">×</span></div>
+      <div class="panel-body">
+        <label class="accopy"><input type="checkbox" data-d="on"> Mostrar que estou editando</label>
+        <label class="accopy" title="O nome do projeto costuma ter o nome do cliente: seus amigos vão ver"><input type="checkbox" data-d="name"> Mostrar o nome do projeto</label>
+        <div data-d="idrow">
+          <p class="label">Application ID</p>
+          <input class="field" type="text" data-d="id" placeholder="18 ou 19 números" autocomplete="off" spellcheck="false">
+          <p class="hint">Em discord.com/developers: New Application, nome "Viny Edits Hub", e copie o Application ID. <a class="link" data-d="dev">Abrir ↗</a></p>
+        </div>
+        <p class="msg" data-d="state"></p>
+      </div>
+    </div>
+  </div>
+
   <script src="core/core.js"></script>
+  <script src="core/bridge.js"></script>
+  <script src="core/window.js"></script>
+  <script src="core/fxdirect.js"></script>
+  <script src="core/paste.js"></script>
   <script src="core/egg.js"></script>
   <!-- Para criar uma aba nova: copie uma pasta de client/tabs/, mude o id e adicione a linha aqui.
        A ordem das linhas é a ordem das abas. -->
@@ -52,7 +77,11 @@
   <script src="tabs/download/download.js"></script>
   <script src="tabs/assets/assets.js"></script>
   <script src="tabs/watch/watch.js"></script>
+  <script src="tabs/curves/native.js"></script>
   <script src="tabs/curves/curves.js"></script>
+  <script src="tabs/parent/parent.js"></script>
+  <script src="tabs/track/math.js"></script>
+  <script src="tabs/track/track.js"></script>
   <script src="tabs/tools/beats.js"></script>
   <script src="tabs/tools/anim.js"></script>
   <script src="tabs/tools/captions.js"></script>
@@ -60,5 +89,6 @@
   <script src="tabs/autocut/autocut.js"></script>
   <script src="tabs/edit/edit.js"></script>
   <script>VE.start();</script>
+  <script src="core/discord.js"></script>
 </body>
 </html>

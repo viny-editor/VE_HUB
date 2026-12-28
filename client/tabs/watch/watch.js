@@ -47,7 +47,9 @@
   }
   function rel(p) { return path.relative(conf.root, p); }
 
-  function render() {
+  // as contagens leem o disco: no UXP é preciso buscar antes
+  function render() { return VE.peek(conf && conf.root ? [conf.root] : [], { deep: true }).then(draw); }
+  function draw() {
     r('root').textContent = conf && conf.root ? conf.root : 'Nenhuma pasta ligada a este projeto.';
     r('root').title = conf && conf.root ? conf.root : '';
     r('auto').classList.toggle('on', !!(conf && conf.auto));
@@ -103,7 +105,10 @@
     busy = true;
     try {
       await currentProject();
-      if (!conf || !conf.root || !conf.auto || !fs.existsSync(conf.root)) return;
+      if (!conf || !conf.root || !conf.auto) return;
+      await VE.peek([conf.root]);
+      if (!fs.existsSync(conf.root)) return;
+      await VE.peek(Object.keys(conf.folders).map(function (n) { return n === ROOTFILES ? conf.root : path.join(conf.root, n); }), { deep: true });
       var ready = [], next = {};
       Object.keys(conf.folders).forEach(function (n) {
         filesOf(n).forEach(function (f) {
@@ -127,17 +132,15 @@
   async function pick() {
     await currentProject();
     if (!project) return status('Salve o projeto do Premiere primeiro.', 'err');
-    var res = window.cep && window.cep.fs && window.cep.fs.showOpenDialogEx
-      ? window.cep.fs.showOpenDialogEx(false, true, 'Escolha a pasta que o projeto vai vigiar', (conf && conf.root) || path.dirname(project))
-      : null;
-    if (!res || !res.data || !res.data.length) return;
-    var root = res.data[0];
+    var root = await VE.pick({ dirs: true, title: 'Escolha a pasta que o projeto vai vigiar', start: (conf && conf.root) || path.dirname(project) });
+    if (!root) return;
     if (root !== conf.root) { conf.root = root; conf.folders = {}; conf.seen = {}; sizes = {}; }
     save(); render();
     status('Marque as pastas que quer vigiar.', 'ok');
   }
 
-  function toggle(name) {
+  async function toggle(name) {
+    if (!conf.folders[name]) await VE.peek([conf.root], { deep: true });
     if (conf.folders[name]) delete conf.folders[name];
     else {
       conf.folders[name] = 1;
@@ -150,6 +153,7 @@
   async function importExisting() {
     if (busy || !conf || !conf.root) return;
     var files = [];
+    await VE.peek([conf.root], { deep: true });
     Object.keys(conf.folders).forEach(function (n) { files = files.concat(filesOf(n)); });
     if (!files.length) return status('Marque pelo menos uma pasta com arquivos.', 'err');
     busy = true;

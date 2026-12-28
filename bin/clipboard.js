@@ -13,6 +13,7 @@
 // do Premiere, então o que volta é o clipe exato (efeitos, keyframes, etc).
 ObjC.import('AppKit');
 ObjC.import('Foundation');
+ObjC.import('CoreGraphics');
 
 function pb() { return $.NSPasteboard.generalPasteboard; }
 
@@ -61,6 +62,8 @@ function focusTimeline(se, seqName) {
   var names = subs.name();
   var idx = names.indexOf(seqName);
   if (idx < 0) return false;
+  // o menu não diz qual delas é a ativa, e Shift+3 pula para a próxima: a ação cairia na sequência errada
+  if (names.lastIndexOf(seqName) !== idx) throw new Error('Há duas sequências abertas com o nome "' + seqName + '". Feche ou renomeie uma: assim eu não sei em qual aplicar. Nada foi feito.');
   subs[idx].click();
   return true;
 }
@@ -105,6 +108,69 @@ function premiereProc(se) {
   return se.processes.whose({ bundleIdentifier: { _beginsWith: 'com.adobe.PremierePro' } })[0];
 }
 
+// Janelas do Premiere vistas pelo sistema. O System Events devolve sempre zero janelas no Premiere 27,
+// então não serve para saber se um diálogo abriu.
+function dialogIds(pid) {
+  var l = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1, 0))) || []; // 1 = só as visíveis
+  return l.filter(function (w) {
+    var b = w.kCGWindowBounds || {};
+    // a camada de um diálogo varia (0 ou 8); menus e dicas ficam em 101+
+    return w.kCGWindowOwnerPID === pid && w.kCGWindowLayer < 25 && b.Width > 150 && b.Height > 80;
+  }).map(function (w) { return w.kCGWindowNumber; });
+}
+
+// Prepara o bin/ve-dialog: ele leva a janela que abrir para fora da tela e confirma, sem ela aparecer.
+// Tem de estar pronto ANTES do clique no menu. null = não rodou (usa o modo com a janela à vista).
+function hider(pid) {
+  try {
+    var me = ObjC.unwrap($.NSProcessInfo.processInfo.arguments).map(function (a) { return ObjC.unwrap(a); })
+      .filter(function (a) { return /clipboard\.js$/.test(a); })[0];
+    var bin = me.replace(/clipboard\.js$/, 've-dialog');
+    if (!$.NSFileManager.defaultManager.isExecutableFileAtPath(bin)) return null;
+    var t = $.NSTask.alloc.init, out = $.NSPipe.pipe;
+    t.launchPath = bin; t.arguments = [String(pid)]; t.standardOutput = out; t.standardError = $.NSFileHandle.fileHandleWithNullDevice;
+    t.launch;
+    var h = out.fileHandleForReading, first = ObjC.unwrap($.NSString.alloc.initWithDataEncoding(h.availableData, 4)) || '';
+    if (first.indexOf('READY') !== 0) return null;
+    return function () {
+      var txt = ObjC.unwrap($.NSString.alloc.initWithDataEncoding(h.readDataToEndOfFile, 4)) || '';
+      return txt.trim();
+    };
+  } catch (e) { return null; }
+}
+function noDialog(what) { return new Error('A janela de ' + what + ' não abriu no Premiere, então nada foi aplicado. Confira se o clip está selecionado e tente de novo.'); }
+function stuckDialog(what) { return new Error('A janela de ' + what + ' ficou aberta no Premiere. Confirme ou cancele por lá.'); }
+
+// click: abre o diálogo (só na primeira vez)
+function runDialog(se, pid, click, what) {
+  var before = dialogIds(pid), done = hider(pid);
+  if (click) click();
+  if (!done) return confirmDialog(se, pid, before, what);
+  var r = done();
+  if (/OK$/.test(r)) return;
+  throw /STUCK/.test(r) ? stuckDialog(what) : noDialog(what);
+}
+
+// Espera um diálogo NOVO abrir e só então aperta Return (= OK). Sem diálogo, não aperta nada:
+// Return na timeline renderiza e volta o playhead para o início.
+function confirmDialog(se, pid, before, what) {
+  var id = null;
+  for (var j = 0; j < 100 && id === null; j++) {
+    delay(0.05);
+    dialogIds(pid).forEach(function (n) { if (before.indexOf(n) < 0) id = n; });
+  }
+  if (id === null) throw noDialog(what);
+  var proc = premiereProc(se);
+  delay(0.15);
+  for (var t = 0; t < 3; t++) {
+    if (dialogIds(pid).indexOf(id) < 0) return;
+    if (!proc.frontmost()) { proc.frontmost = true; delay(0.2); }
+    se.keyCode(36);
+    for (var k = 0; k < 40; k++) { delay(0.05); if (dialogIds(pid).indexOf(id) < 0) return; }
+  }
+  throw stuckDialog(what);
+}
+
 // Editar › Colar atributos..., depois Return na janela (ela não tem botões acessíveis).
 function pasteAttributes(seqName) {
   waitModifiersUp();
@@ -121,15 +187,7 @@ function pasteAttributes(seqName) {
   for (var i = 0; i < names.length; i++) if (ATTRS_RE.test(String(names[i] || ''))) { item = items[i]; break; }
   if (!item) throw new Error('Não achei Editar › Colar atributos no menu do Premiere.');
   // enabled() não serve: o Premiere só atualiza o estado do menu quando ele abre (a seleção é conferida antes, no painel)
-  var before = proc.windows.length;
-  item.click();
-  var opened = false;
-  for (var j = 0; j < 16; j++) { delay(0.05); if (proc.windows.length > before) { opened = true; break; } }
-  // no Premiere 27 a janela é desenhada dentro da principal (não vira janela nova): espera e confirma
-  delay(opened ? 0.15 : 0.8);
-  se.keyCode(36); // Return = OK
-  if (opened) { for (var k = 0; k < 80; k++) { delay(0.05); if (proc.windows.length <= before) break; } }
-  else delay(0.4);
+  runDialog(se, proc.unixId(), function () { item.click(); }, 'Colar atributos');
   return 'ok';
 }
 
@@ -162,17 +220,9 @@ function clickMenu(levels, dialogs, seqName, needTimeline) {
   var item = menuItem(levels);
   if (!item) throw new Error('Não achei esse comando no menu do Premiere (' + levels.map(function (l) { return l[0]; }).join(' › ') + ').');
   // o Premiere só atualiza o "ligado/desligado" dos menus quando eles abrem: não dá para confiar em enabled()
+  var pid = proc.unixId();
   for (var d = 0; d < dialogs; d++) {
-    var before = proc.windows.length;
-    if (d === 0) item.click();
-    var opened = false;
-    for (var j = 0; j < 16; j++) { delay(0.05); if (proc.windows.length > before) { opened = true; break; } }
-    // algumas janelas do Premiere (ex.: nome do aninhado) são desenhadas dentro da janela principal
-    // e não aparecem como janela nova: espera ela abrir e confirma do mesmo jeito
-    delay(opened ? 0.2 : 0.7);
-    se.keyCode(36);
-    if (opened) { for (var k = 0; k < 80; k++) { delay(0.05); if (proc.windows.length <= before) break; } }
-    else delay(0.3);
+    runDialog(se, pid, d === 0 ? function () { item.click(); } : null, 'confirmação');
   }
   if (!dialogs) item.click();
   return 'ok';

@@ -1,11 +1,14 @@
 /* Aba CURVAS — desenhe a curva de aceleração e aplique entre os keyframes dos clips selecionados.
- * Como a API do Premiere não mexe nas alças bezier, a curva é escrita quadro a quadro
- * (keyframes lineares). Os keyframes originais ficam guardados: dá para aplicar outra curva por cima.
+ * No Mac a curva vira o ease bezier dos próprios keyframes (native.js + bin/VECurvas_*.bundle),
+ * num único desfazer. Onde isso não dá (Windows, UXP, outro tipo de parâmetro), como a API do
+ * Premiere não mexe nas alças, a curva é escrita quadro a quadro (keyframes lineares).
+ * Os keyframes originais ficam guardados: dá para aplicar outra curva por cima.
  */
 (function () {
   'use strict';
   var DEMO = VE.DEMO, path = VE.node.path;
   var ui, r, prefs, PREFS_FILE, MEM_FILE, busy = false, info = null, drag = null, sel = 0;
+  var LIB = 'VECurvas_28.bundle', native = null;   // null: ainda não testou; depois, a promessa do teste
 
   var PAD = 0.24;   // folga acima e abaixo para curvas que passam do ponto
   var YMIN = -PAD * 1.8, YMAX = 1 + PAD * 1.8;
@@ -16,7 +19,8 @@
     var e = 1e-5, pts = xs.map(function (x) { return { x: x, y: f(x) }; });
     for (var i = 0; i < pts.length - 1; i++) {
       var a = pts[i], b = pts[i + 1], h = b.x - a.x;
-      var da = (f(a.x + e) - f(a.x)) / e, db = (f(b.x) - f(b.x - e)) / e;
+      // inclinação medida por dentro do trecho: nas pontas exatas a função pode ter um degrau
+      var da = (f(a.x + 2 * e) - f(a.x + e)) / e, db = (f(b.x - e) - f(b.x - 2 * e)) / e;
       a.ox = a.x + h / 3; a.oy = a.y + da * h / 3;
       b.ix = b.x - h / 3; b.iy = b.y - db * h / 3;
     }
@@ -53,7 +57,11 @@
       '<div class="row2"><button class="btn save" data-r="keep" title="Salvar curva — Guarda o desenho atual para usar de novo">Salvar curva</button>' +
         '<button class="btn save" data-r="reset" title="Recomeçar — Volta para a curva Suave">Recomeçar</button></div>' +
       '<div class="row2"><button class="btn red save" data-r="apply">Aplicar curva</button>' +
-        '<button class="btn save" data-r="remove" title="Tirar curva — Apaga os keyframes que a curva criou e deixa só os seus">Tirar curva</button></div>' +
+        '<button class="btn save" data-r="remove" title="Tirar curva — Deixa só os seus keyframes, com movimento linear">Tirar curva</button></div>' +
+      '<div class="row2" data-r="graphrow" hidden><button class="btn save" data-r="graph" title="Gráfico — Mostra a curva do trecho sobre o Effect Controls, para arrastar as alças ali">Gráfico no Effect Controls</button></div>' +
+      '<div data-r="graphs" hidden style="display:flex;gap:14px;align-items:center;justify-content:center;font-size:11px" ' +
+        'title="O que aparece no gráfico do Effect Controls"><span class="cv-val">No gráfico:</span>' +
+        '<span class="check" data-g="graphValue"><i></i>Value graph</span><span class="check" data-g="graphSpeed"><i></i>Speed graph</span></div>' +
       '<div class="panel"><div class="panel-bar"><span>Animações do clip</span><span class="deco link" data-r="read">Atualizar</span></div>' +
         '<div class="panel-body cv-props" data-r="props"></div></div>' +
     '</div>';
@@ -105,7 +113,12 @@
   }
   // onde cada alça e cada ponto aparecem no gráfico escolhido
   function handlePos(p, side) { return speedView() ? [p[side + 'x'], slope(p, side)] : [p[side + 'x'], p[side + 'y']]; }
-  function pointPos(p) { return speedView() ? [p.x, (slope(p, 'i') + slope(p, 'o')) / 2] : [p.x, p.y]; }
+  function pointPos(p) {
+    if (!speedView()) return [p.x, p.y];
+    // as pontas só têm um lado: sem isto a conta dava NaN e o braço delas não era desenhado
+    var sides = ['i', 'o'].filter(function (s) { return p[s + 'x'] !== undefined; });
+    return [p.x, sides.reduce(function (sum, s) { return sum + slope(p, s); }, 0) / sides.length];
+  }
 
   // alças visíveis: as do ponto escolhido e as das duas pontas
   function handles() {
@@ -148,10 +161,16 @@
     }
     g.stroke();
 
-    handles().forEach(function (h) {
-      var from = XY.apply(null, pointPos(P[h.i])), to = XY.apply(null, h.at);
-      g.strokeStyle = '#5b6a90'; g.lineWidth = 3; line(g, from, to);
-      g.fillStyle = '#e8eeff'; g.beginPath(); g.arc(to[0], to[1], 11, 0, 7); g.fill();
+    var arms = handles().map(function (h) { return { side: h.side, i: h.i, from: XY.apply(null, pointPos(P[h.i])), to: XY.apply(null, h.at) }; });
+    arms.forEach(function (a) {
+      // saída de um ponto em branco, chegada em rosa; os dois braços de um trecho que se cruzam na
+      // mesma altura ficam lado a lado, para os dois aparecerem de ponta a ponta
+      var other = arms.filter(function (b) { return b.side !== a.side && b.i === a.i + (a.side === 'o' ? 1 : -1); })[0];
+      var out = a.side === 'o', first = out ? a : other, last = out ? other : a;
+      var beside = other && first.to[0] > last.to[0] && Math.abs(first.to[1] - last.to[1]) < 6 ? (out ? -3 : 3) : 0;
+      g.strokeStyle = g.fillStyle = out ? '#e8eeff' : '#e58fd2'; g.lineWidth = 3;
+      line(g, [a.from[0], a.from[1] + beside], [a.to[0], a.to[1] + beside]);
+      g.beginPath(); g.arc(a.to[0], a.to[1], 11, 0, 7); g.fill();
     });
     P.forEach(function (p, i) {
       if (i === 0 || i === P.length - 1) return;
@@ -316,6 +335,39 @@
     if (!quiet) status(info.props.length ? 'Escolha a curva e clique em Aplicar.' : 'Selecione um clip com 2 ou mais keyframes.', info.props.length ? 'ok' : '');
   }
 
+  // a biblioteca existe só para o Premiere no Mac (CEP); testa uma vez por sessão do painel
+  function libFile() { return path.join(VE.EXT_DIR, 'bin', LIB); }
+  VE.nativeLib = libFile;                    // a mesma biblioteca marca o tracker no Program Monitor
+  function canNative() { return !DEMO && !window.VE_UXP && process.platform === 'darwin' && VE.node.fs.existsSync(libFile()); }
+  // quem perguntar antes da resposta espera a mesma (e não cai no quadro a quadro por engano)
+  function hasNative() {
+    if (!native) native = !canNative() ? Promise.resolve(false) : VE.call('vk_native_check', libFile()).then(function (res) {
+      if (!res.ok) console.warn('curva nativa indisponível:', res.error);
+      return !!res.ok;
+    });
+    return native;
+  }
+
+  // grava o ease nos keyframes; devolve false quando é preciso escrever quadro a quadro
+  async function applyNative(chosen, mem) {
+    if (!(await hasNative())) return false;
+    var total = 0;
+    var jobs = chosen.map(function (p) {
+      var orig = originals(p, mem), made = VECurvasNative.apply(p.keys, orig, prefs.points);
+      if (!made) return null;
+      mem[memKey(p)] = orig.map(function (k) { return k.t; });
+      total += made.plan.split('\n').length;
+      return { clip: p.clip, comp: p.comp, prop: p.prop, plan: made.plan };
+    });
+    if (jobs.indexOf(null) >= 0 || total > 2000) return false;
+    status('Aplicando a curva', 'work');
+    var res = await VE.call('vk_native', libFile(), 'Curva VE_HUB', jobs);
+    if (!res.ok) { console.warn('curva nativa falhou:', res.error); return false; }
+    VE.saveJSON(MEM_FILE, mem);
+    status('Curva aplicada em ' + res.done + (res.done > 1 ? ' animações' : ' animação') + '. ⌘Z desfaz.', 'ok');
+    return true;
+  }
+
   async function apply() {
     if (busy) return;
     busy = true;
@@ -325,6 +377,7 @@
       var chosen = info.props.filter(function (p, i) { var c = r('props').querySelector('[data-i="' + i + '"]'); return c && c.checked; });
       if (!chosen.length) return status('Selecione um clip com 2 ou mais keyframes.', 'err');
       var mem = DEMO ? {} : VE.loadJSON(MEM_FILE, {}), frame = 1 / info.fps, total = 0;
+      if (!DEMO && await applyNative(chosen, mem)) return await read(true);
       var jobs = chosen.map(function (p) {
         var orig = originals(p, mem);
         mem[memKey(p)] = orig.map(function (k) { return k.t; });
@@ -348,7 +401,7 @@
       var res = await VE.call('vk_apply', jobs);
       if (!res.ok) throw new Error(res.error);
       VE.saveJSON(MEM_FILE, mem);
-      status('Curva aplicada em ' + res.done + (res.done > 1 ? ' animações.' : ' animação.'), 'ok');
+      status('Curva aplicada quadro a quadro em ' + res.done + (res.done > 1 ? ' animações.' : ' animação.'), 'ok');
       await read(true);
     } catch (e) { status(e.message, 'err'); } finally { busy = false; VE.releaseFocus(); }
   }
@@ -362,6 +415,20 @@
       await read(true);
       if (!info.ok) return;
       var mem = VE.loadJSON(MEM_FILE, {}), used = [];
+      var marked = info.props.filter(function (p, i) { var c = r('props').querySelector('[data-i="' + i + '"]'); return c && c.checked && mem[memKey(p)]; });
+      if (marked.length && await hasNative() && marked.every(function (p) { return p.keys.every(function (k) { return VECurvasNative.supported(k.v); }); })) {
+        status('Tirando a curva', 'work');
+        var out = await VE.call('vk_native', libFile(), 'Tirar curva VE_HUB', marked.map(function (p) {
+          return { clip: p.clip, comp: p.comp, prop: p.prop, plan: VECurvasNative.remove(p.keys, originals(p, mem)) };
+        }));
+        if (out.ok) {
+          marked.forEach(function (p) { delete mem[memKey(p)]; });
+          VE.saveJSON(MEM_FILE, mem);
+          status('Curva tirada de ' + out.done + (out.done > 1 ? ' animações' : ' animação') + '. ⌘Z desfaz.', 'ok');
+          return await read(true);
+        }
+        console.warn('curva nativa falhou:', out.error);
+      }
       var jobs = info.props.map(function (p, i) {
         var box = r('props').querySelector('[data-i="' + i + '"]');
         if (!box || !box.checked || !mem[memKey(p)]) return null;
@@ -380,6 +447,201 @@
       status('Curva tirada de ' + res.done + (res.done > 1 ? ' animações.' : ' animação.'), 'ok');
       await read(true);
     } catch (e) { status(e.message, 'err'); } finally { busy = false; VE.releaseFocus(); }
+  }
+
+  // ---------- gráfico sobre o Effect Controls ----------
+  // A janela é desenhada pela biblioteca (overlay.mm); aqui ficam os dados e a gravação.
+  var graph = { on: false, timer: 0, prop: 0, model: null, last: 0, note: '', noteUntil: 0 };
+
+  function graphCmd(cmd, arg) { return VE.call('vk_overlay', libFile(), cmd, arg || ''); }
+  function graphButton() { r('graph').textContent = graph.on ? 'Fechar o gráfico' : 'Gráfico no Effect Controls'; }
+  function graphSay(text) { graph.note = text; graph.noteUntil = Date.now() + 3500; }
+
+  // value e speed graph: cada um liga e desliga; um deles sempre fica
+  function graphShown() {
+    r('graphs').querySelectorAll('[data-g]').forEach(function (b) { b.classList.toggle('on', prefs[b.dataset.g] !== false); });
+  }
+  function graphShowToggle(name) {
+    var other = name === 'graphValue' ? 'graphSpeed' : 'graphValue';
+    prefs[name] = prefs[name] === false;
+    if (prefs[name] === false) prefs[other] = true;
+    save(); graphShown();
+    graph.last = 0;                         // o gráfico aberto muda na próxima volta
+  }
+
+  // nome curto de cada animação (com o do efeito quando dois repetem)
+  function graphNames(props) {
+    var short = props.map(function (p) { return p.name.split(' › ').pop(); });
+    return short.map(function (s, i) {
+      return (short.indexOf(s) === short.lastIndexOf(s) ? s : props[i].name).replace(/[\t\n]/g, ' ');
+    });
+  }
+
+  // Posição: o gráfico mostra o quanto já andou pelo caminho (px na Posição, % nos outros pontos).
+  // Devolve o valor de cada keyframe e o fator que leva a velocidade do Premiere à unidade do gráfico.
+  function graphUnits(res, p, data) {
+    if (!res.point) return { unit: '', v: res.keys.map(function (k) { return k[0]; }), sIn: res.keys.map(function () { return 1; }), sOut: res.keys.map(function () { return 1; }) };
+    var px = /Position|Posição/.test(p.name), W = data.width, H = data.height, v = [0], ratio = [];
+    for (var i = 0; i < res.keys.length - 1; i++) {
+      var dx = res.keys[i + 1][0] - res.keys[i][0], dy = res.keys[i + 1][1] - res.keys[i][1], chord = Math.hypot(dx, dy);
+      ratio.push(!px ? 100 : chord > 1e-9 ? Math.hypot(dx * W, dy * H) / chord : W);
+      v.push(v[i] + chord * res.keys[i][7] * ratio[i]);
+    }
+    return {
+      unit: px ? 'px' : '%', v: v,
+      sIn: res.keys.map(function (k, i) { return ratio[Math.max(0, i - 1)]; }),
+      sOut: res.keys.map(function (k, i) { return ratio[Math.min(ratio.length - 1, i)]; })
+    };
+  }
+
+  async function graphRefresh() {
+    var data = await VE.call('vk_info');
+    if (!graph.on) return;
+    graph.model = null;
+    if (!data.ok || !data.props.length) return graphCmd('show', 'm ' + (data.ok ? 'Selecione um clip com 2 ou mais keyframes.' : data.error));
+    var n = data.props.length;
+    graph.prop = ((graph.prop % n) + n) % n;
+    var p = data.props[graph.prop];
+    var out = ['n ' + graphNames(data.props).join('\t'), 'a ' + graph.prop, 'i ' + p.clip + '|' + p.comp + '|' + p.prop];
+    if (!VECurvasNative.supported(p.keys[0].v)) return graphCmd('show', out.concat('m Este tipo de parâmetro não tem gráfico.').join('\n'));
+    var res = await VE.call('vk_keys', libFile(), { clip: p.clip, comp: p.comp, prop: p.prop, ticks: p.keys.map(function (k) { return k.ticks; }) });
+    if (!graph.on) return;
+    if (!res.ok) return graphCmd('show', out.concat('m ' + res.error).join('\n'));
+    var units = graphUnits(res, p, data);
+    graph.model = { clip: p.clip, comp: p.comp, prop: p.prop, ticks: p.keys.map(function (k) { return k.ticks; }), sIn: units.sIn, sOut: units.sOut };
+    out.push('f ' + data.fps + ' ' + p.offset, 'u ' + p.now, 'b ' + (res.point ? 1 : 0));
+    out.push('g ' + (prefs.graphValue === false ? 0 : 1) + ' ' + (prefs.graphSpeed === false ? 0 : 1));
+    if (units.unit) out.push('d ' + units.unit);
+    if (graph.note && Date.now() < graph.noteUntil) out.push('q ' + graph.note);
+    res.keys.forEach(function (k, i) {
+      out.push(['k', p.keys[i].t, units.v[i], k[2], k[3] * units.sIn[i], k[4], k[5] * units.sOut[i], k[6]].join(' '));
+    });
+    prefs.saved.forEach(function (c, i) {
+      var q = c.points;
+      if (q.length === 2) out.push(['s', i, q[0].ox, q[0].oy, q[1].ix, q[1].iy, String(c.name).replace(/[\r\n]/g, ' ')].join(' '));
+    });
+    return graphCmd('show', out.join('\n'));
+  }
+
+  // uma ação do gráfico = uma gravação = um passo de desfazer
+  async function graphWrite(e) {
+    var m = graph.model;
+    if (!m) return;
+    var lines = [];
+    if (e[0] === 'w') {
+      for (var i = 1; i + 4 < e.length; i += 5) {
+        var k = Number(e[i]), iv = e[i + 1], ii = e[i + 2], ov = e[i + 3], oi = e[i + 4];
+        lines.push(['U', m.ticks[k], '-', '-', ii, iv === '-' ? '-' : Number(iv) / m.sIn[k], oi, ov === '-' ? '-' : Number(ov) / m.sOut[k]].join(' '));
+      }
+    } else lines = e.slice(1).map(function (k) { return e[0] + ' ' + m.ticks[Number(k)]; });
+    var res = await VE.call('vk_native', libFile(), 'Curva VE_HUB', [{ clip: m.clip, comp: m.comp, prop: m.prop, plan: lines.join('\n') }]);
+    if (!res.ok) { graphSay(res.error); status(res.error, 'err'); }
+  }
+
+  function graphKeep(c) {
+    var name = 'Gráfico ' + (prefs.saved.length + 1);
+    prefs.saved.push({ name: name, points: bez(c[0], c[1], c[2], c[3]) });
+    save(); chips(); draw();
+    graphSay('Curva salva: ' + name);
+  }
+
+  // ---------- exportar, importar e apagar curvas salvas (botão direito nas miniaturas) ----------
+  // Só os campos de uma curva válida; qualquer outra coisa no arquivo fica de fora.
+  function cleanCurve(c) {
+    if (!c || typeof c.name !== 'string' || !c.name.trim() || !Array.isArray(c.points) || c.points.length < 2 || c.points.length > 60) return null;
+    var last = c.points.length - 1, points = [];
+    for (var i = 0; i <= last; i++) {
+      var p = c.points[i], keys = ['x', 'y'].concat(i ? ['ix', 'iy'] : [], i < last ? ['ox', 'oy'] : []), q = {};
+      if (!p || !keys.every(function (k) { return Number.isFinite(p[k]); }) || (i && p.x <= c.points[i - 1].x)) return null;
+      keys.forEach(function (k) { q[k] = p[k]; });
+      if (p.smooth) q.smooth = true;
+      points.push(q);
+    }
+    if (points[0].x !== 0 || points[last].x !== 1) return null;
+    return { name: c.name.replace(/\s+/g, ' ').trim().slice(0, 40), points: points };
+  }
+  function shape(points) {
+    return JSON.stringify(points.map(function (p) {
+      return [p.x, p.y, p.ix, p.iy, p.ox, p.oy].map(function (v) { return v === undefined ? '' : Math.round(v * 1e4) / 1e4; });
+    }));
+  }
+
+  async function graphExport() {
+    if (!prefs.saved.length) return graphSay('Nenhuma curva salva para exportar.');
+    await graphCmd('hide');                  // a janela do gráfico não fica por cima da de salvar
+    var file = await VE.pick({ save: true, title: 'Exportar curvas', start: path.join(VE.HOME, 'Desktop'), types: ['vecurves'], name: 'curvas.vecurves' });
+    if (!file) return;
+    if (!/\.vecurves$/i.test(file)) file += '.vecurves';
+    VE.saveJSON(file, { app: 'VE_HUB', kind: 'curves', version: 1, curves: prefs.saved });
+    graphSay(prefs.saved.length + ' curva(s) exportada(s).');
+    status('Curvas exportadas para ' + file, 'ok');
+  }
+
+  // só acrescenta: nada do que já está salvo é trocado
+  async function graphImport() {
+    await graphCmd('hide');
+    var file = await VE.pick({ title: 'Importar curvas', start: path.join(VE.HOME, 'Desktop'), types: ['vecurves', 'json'] });
+    if (!file) return;
+    var data = VE.loadJSON(file, null);
+    if (!data || data.kind !== 'curves' || !Array.isArray(data.curves)) return graphSay('Esse arquivo não é de curvas do VE_HUB.');
+    var have = prefs.saved.map(function (c) { return shape(c.points); }), names = prefs.saved.map(function (c) { return c.name; });
+    var added = 0, repeated = 0, bad = 0;
+    data.curves.forEach(function (raw) {
+      var c = cleanCurve(raw);
+      if (!c) return bad++;
+      var key = shape(c.points);
+      if (have.indexOf(key) >= 0) return repeated++;
+      for (var n = 2, name = c.name; names.indexOf(name) >= 0; n++) name = c.name + ' ' + n;
+      c.name = name;
+      have.push(key); names.push(name); prefs.saved.push(c); added++;
+    });
+    if (added) { save(); chips(); draw(); }
+    graphSay(added + ' curva(s) importada(s)' + (repeated ? ', ' + repeated + ' já existia(m)' : '') + (bad ? ', ' + bad + ' inválida(s)' : '') + '.');
+  }
+
+  function graphDelete(i) {
+    if (!prefs.saved[i]) return;
+    var gone = prefs.saved.splice(i, 1)[0];
+    prefs.preset = '';
+    save(); chips(); draw();
+    graphSay('Curva apagada: ' + gone.name);
+  }
+
+  async function graphLoop() {
+    if (!graph.on) return;
+    try {
+      var res = await graphCmd('poll');
+      var events = res.ok && res.r ? res.r.split('\n').filter(Boolean) : [];
+      for (var i = 0; i < events.length; i++) {
+        var e = events[i].split(' ');
+        if (e[0] === 'x') return graphOff();
+        if (e[0] === 'tab') graph.prop = Number(e[1]);
+        else if (e[0] === 'save') graphKeep(e.slice(1).map(Number));
+        else if (e[0] === 'export') await graphExport();
+        else if (e[0] === 'import') await graphImport();
+        else if (e[0] === 'del') graphDelete(Number(e[1]));
+        else if (e[0] === 'w' || e[0] === 'L' || e[0] === 'H') await graphWrite(e);
+      }
+      if (!busy && (events.length || Date.now() - graph.last > 500)) { await graphRefresh(); graph.last = Date.now(); }
+    } catch (err) { console.warn('gráfico:', err); }
+    if (graph.on) graph.timer = setTimeout(graphLoop, 120);
+  }
+
+  function graphOff() {
+    graph.on = false;
+    clearTimeout(graph.timer);
+    graphButton();
+    return graphCmd('hide');
+  }
+
+  async function graphToggle() {
+    if (graph.on) return graphOff();
+    if (!(await hasNative())) return status('O gráfico só funciona no Premiere para Mac.', 'err');
+    graph.on = true;
+    graph.last = 0;
+    graphButton();
+    status('Gráfico ligado. Ele aparece sobre o Effect Controls.', 'ok');
+    graphLoop();
   }
 
   function init(u) {
@@ -425,6 +687,21 @@
     r('read').addEventListener('click', function () { read(); });
     r('apply').addEventListener('click', apply);
     r('remove').addEventListener('click', removeCurve);
+    r('graph').addEventListener('click', function () { graphToggle(); VE.releaseFocus(); });
+    r('graphs').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-g]');
+      if (b) { graphShowToggle(b.dataset.g); VE.releaseFocus(); }
+    });
+    graphShown();
+    // no Mac a linha do gráfico aparece já: enquanto o Premiere não responde, o botão fica apagado dizendo por quê
+    var answered = false;
+    if (canNative()) {
+      r('graphrow').hidden = false;
+      r('graph').disabled = true;
+      VE.onSlow(function (slow) { if (!answered) r('graph').textContent = slow ? 'Gráfico: esperando o Premiere responder' : 'Gráfico no Effect Controls'; });
+    }
+    hasNative().then(function (yes) { answered = true; r('graph').disabled = false; graphButton(); r('graphrow').hidden = r('graphs').hidden = !yes; });
+    window.addEventListener('beforeunload', function () { if (graph.on) graphOff(); });
     draw();
   }
 
