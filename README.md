@@ -53,7 +53,7 @@ Hub de ferramentas para o Adobe Premiere Pro (macOS). Um painel só, com abas, n
 
 ## Instalar
 
-**Opção A: ZXP.** Arraste `VE_HUB-<versão>.zxp` para o [ZXP Installer](https://aescripts.com/learn/zxp-installer/) e reabra o Premiere. O painel fica em **Janela › Extensões › VE_HUB**.
+**Opção A: ZXP.** Arraste `VE_HUB-<versão>.zxp` para o [ZXP Installer](https://aescripts.com/learn/zxp-installer/) e reabra o Premiere. O painel fica em **Janela › Extensões › Viny Edits Hub**.
 
 **Opção B: desenvolvimento.** Baixe com `git clone https://github.com/viny-editor/VE_HUB.git` e rode dentro da pasta (quem baixar o ZIP do GitHub precisa tirar a quarentena dos programas de `bin/`, com `xattr -dr com.apple.quarantine .`):
 

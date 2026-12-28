@@ -189,6 +189,7 @@
       seed = area ? corners(rect) : marks.slice();
     }
     if (!node.fs.existsSync(BIN)) throw new Error('Falta o rastreador (bin/ve-track).');
+    try { node.fs.chmodSync(BIN, 0o755); } catch (e) {}   // o instalador de .zxp pode tirar a permissão de execução
     var first = way === 'f' ? ref : 0;
     var count = way === 'f' ? shot.count - ref : way === 'b' ? ref + 1 : shot.count;
     if (count < 2) return status('Não há quadros ' + (way === 'b' ? 'antes' : 'depois') + ' deste no clipe.', 'err');
