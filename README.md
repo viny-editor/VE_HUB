@@ -1,65 +1,82 @@
 # Viny Edits Hub · Viny Edits
 
-Hub de ferramentas para o Adobe Premiere Pro (macOS). Um painel só, com abas, no visual retrô da Viny Edits.
+**English** · [Português](README.pt-BR.md)
 
-<a href="https://github.com/viny-editor/VE_HUB/releases/download/v1.26.0/VE_HUB-1.26.0.zxp"><img src="docs/img/baixar.svg" alt="Baixar o instalador (.zxp)" width="360" height="72"></a>
+A tool hub for Adobe Premiere Pro, on macOS and Windows (experimental). One panel, with tabs, in the Viny Edits retro look. The panel's interface is in Portuguese (Brazil); this page shows the button names as they appear on screen.
 
-**[Guia com fotos: o que cada função faz](https://viny-editor.github.io/VE_HUB/)**
+<a href="https://github.com/viny-editor/VE_HUB/releases/download/v1.26.0/VE_HUB-1.26.0.zxp"><img src="docs/img/download-mac.svg" alt="Download for macOS" width="320" height="72"></a> <a href="https://github.com/viny-editor/VE_HUB/releases/download/v1.26.0/VE_HUB-1.26.0.zxp"><img src="docs/img/download-windows.svg" alt="Download for Windows (experimental)" width="320" height="72"></a>
 
-| Aba | O que faz |
+Both buttons download the same file: one `.zxp` for both systems.
+
+**[Visual guide: what each function does](https://viny-editor.github.io/VE_HUB/)** (in Portuguese, with screenshots)
+
+## Mac and Windows
+
+| | macOS | Windows |
+|---|---|---|
+| Status | Built and tested | Experimental, never tested on a PC |
+| Binds, Download, Assets, Watch, Parent, Tools, AutoCut, icon bar | Yes | Included, untested |
+| Curves | Yes. Native ease and on-screen graph on Apple Silicon | Frame by frame only, untested |
+| Track and marking on the Program Monitor | Apple Silicon only | Not available |
+| Captions | Apple Silicon only (`mlx-whisper`) | Included, untested (`faster-whisper`) |
+| Detached window | Yes | Not available |
+
+## Features
+
+| Tab | What it does |
 |---|---|
-| **BINDS** | Salva **clipes** (cola no playhead, nas tracks de origem, ou onde você soltar arrastando para a timeline) e **efeitos** (efeitos, Movimento, Opacidade, Volume e keyframes que você aplica em outros clips). Tem teclas de atalho, busca rápida (⌘K) com os efeitos do Premiere, pastas, combos, desfazer e exportar/importar. |
-| **DOWNLOAD** | Cola o link do YouTube e o plugin baixa sozinho, com o `yt-dlp` (vídeo 1080p/720p/máx ou áudio WAV/MP3, inteiro ou só um trecho). Quando termina, importa no projeto em `YT Downloads ▸ Vídeos / SFX / B-roll` e, se quiser, já coloca no playhead. |
-| **ASSETS** | Linka suas pastas de SFX e assets e navega por elas dentro do Premiere: ouve o áudio com um clique, busca em todas as subpastas, filtra por áudio / vídeo / imagem e **arrasta direto para a timeline** (ou dá duplo clique para cair no playhead, numa track livre). |
-| **Barra de ícones** (fixa embaixo, em todas as abas) | Ferramentas rápidas: camada de ajuste (por cima da seleção), texto, colar imagem do clipboard (o PNG fica em `VE_IMAGENS` na pasta do projeto), congelar quadro, aninhar, desaninhar, duplicar na track de cima, encaixar no quadro, espelhar, Transform, e copiar/colar estilo (no tempo original, ajustado ao clip ou no fim). |
-| **WATCH** | Liga uma pasta do Finder ao projeto, vigia as subpastas marcadas e importa o que chegar para bins com o mesmo nome. |
-| **TOOLS** | Marcar as batidas no próprio clip da música, bounce (entrada/saída), texto animado e contador de números como modelos `.mogrt` editáveis em Properties (pasta `mogrt/`, gerados por `helper/criar-mogrt.jsx` + `helper/ajustar-mogrt.py`). |
-| **CURVAS** | Editor de curva livre em Valor ou Velocidade (pontos, alças e curvas salvas, mais os prontos) aplicado entre os keyframes dos clips selecionados. No Mac com Apple Silicon grava o ease nativo nos keyframes (⌘Z desfaz) e mostra o gráfico sobre o Effect Controls, para arrastar as alças ali. **Tirar curva** deixa só os seus keyframes, com movimento linear. |
-| **PARENT** | Um clipe (filho) segue Posição, Escala e Rotação de outro (pai), num segundo efeito Motion calculado. Com o Hub aberto, o que mudar no pai ou no filho recalcula sozinho. |
-| **TRACK** | Rastreia pontos ou uma área de um vídeo (Mac com Apple Silicon e `ffmpeg`). Outros clipes passam a seguir o ponto, dá para criar um null ou estabilizar o próprio vídeo (Travar / Suavizar), e dá para marcar direto no Program Monitor. |
-| **AUTOCUT** | Tira os silêncios do clip de voz selecionado: ANALISAR mostra numa barra o que sai, CORTAR corta e junta (ou deixa o buraco). Volume do silêncio, duração mínima e folga ajustáveis. Precisa do ffmpeg. |
+| **BINDS** | Saves **clips** (pasted at the playhead, on their original tracks, or wherever you drop them on the timeline) and **effects** (effects, Motion, Opacity, Volume and keyframes that you apply to other clips). Keyboard shortcuts, quick search (⌘K) that includes Premiere's effects, folders, combos, undo, export and import. |
+| **DOWNLOAD** | Paste a YouTube link and the plugin downloads it with `yt-dlp` (1080p/720p/max video, or WAV/MP3 audio, whole or just a section). Then it imports the file into `YT Downloads ▸ Vídeos / SFX / B-roll` and, if you want, puts it at the playhead. |
+| **ASSETS** | Link your SFX and asset folders and browse them inside Premiere: one click plays the audio, search covers all subfolders, filter by audio / video / image, and **drag straight to the timeline** (or double-click to drop it at the playhead, on a free track). |
+| **Icon bar** (always at the bottom) | Quick tools: adjustment layer (above the selection), text, paste an image from the clipboard (the PNG goes to `VE_IMAGENS` in the project folder), freeze frame, nest, un-nest, duplicate to the track above, fit to frame, flip, Transform, and copy/paste style (original timing, fitted to the clip, or at the end). |
+| **WATCH** | Connects a Finder folder to the project, watches the subfolders you tick and imports whatever arrives into bins with the same names. |
+| **TOOLS** | Mark beats on the music clip itself, bounce (in/out), animated text and number counter as `.mogrt` templates you can edit in Properties (folder `mogrt/`, generated by `helper/criar-mogrt.jsx` + `helper/ajustar-mogrt.py`). |
+| **CURVAS** (curves) | Free curve editor in Value or Speed (points, handles, saved curves and presets) applied between the keyframes of the selected clips. On Apple Silicon Macs it writes native ease to the keyframes (⌘Z undoes it) and shows the graph over Effect Controls, so you can drag the handles there. **Tirar curva** (remove curve) leaves only your keyframes, with linear motion. |
+| **PARENT** | One clip (child) follows the Position, Scale and Rotation of another (parent), in a second, calculated Motion effect. With the Hub open, changes to either one are recalculated automatically. |
+| **TRACK** | Tracks points or an area of a video (Apple Silicon Mac and `ffmpeg`). Other clips can follow the point, you can create a null or stabilise the video itself (Travar = lock / Suavizar = smooth), and you can mark directly on the Program Monitor. |
+| **AUTOCUT** | Removes silences from the selected voice clip: ANALISAR (analyse) shows on a bar what will be removed, CORTAR (cut) cuts and closes the gaps (or leaves them). Silence level, minimum length and padding are adjustable. Needs ffmpeg. |
 
-## Uso rápido
+## Quick use
 
 **ASSETS**
-- **+ PASTA** linka uma pasta. Dá para linkar várias e trocar no seletor. O **×** deslinka, sem apagar nada do disco.
-- Um clique seleciona e, se for áudio, toca a prévia. ⌘+clique ou Shift+clique selecionam vários.
-- Para levar à timeline, arraste para a timeline ou para o painel Projeto (vão todos os selecionados juntos). O duplo clique, ou o botão ↧, coloca o arquivo no playhead.
-- O que vai para o playhead é importado em `VE Assets ▸ <pasta do arquivo>`. Se o arquivo já estiver no projeto, ele é reaproveitado.
+- **+ PASTA** (add folder) links a folder. You can link several and switch in the selector. **×** unlinks without deleting anything from disk.
+- One click selects and, for audio, plays a preview. ⌘+click or Shift+click select several.
+- To get files onto the timeline, drag them to the timeline or to the Project panel (all selected files go together). Double-click, or the ↧ button, puts the file at the playhead.
+- Files sent to the playhead are imported into `VE Assets ▸ <file's folder>`. If the file is already in the project, it is reused.
 
 **DOWNLOAD**
-- Não precisa de nenhum app aberto. Precisa do `yt-dlp`, `ffmpeg` e `deno` no Mac (`brew install yt-dlp ffmpeg deno`). Fechar o painel ou o Premiere interrompe o download.
-- **PASTA DO PROJETO** salva ao lado do `.prproj`, em `YT Downloads`. **DOWNLOADS** salva em `~/Downloads`.
-- A fila continua andando e importando mesmo com outra aba aberta.
+- No other app needs to be open. Needs `yt-dlp`, `ffmpeg` and `deno` (on Mac: `brew install yt-dlp ffmpeg deno`). Closing the panel or Premiere stops the download.
+- **PASTA DO PROJETO** (project folder) saves next to the `.prproj`, in `YT Downloads`. **DOWNLOADS** saves to `~/Downloads`.
+- The queue keeps running and importing while another tab is open.
 
-**TRACK**
-- Pare o playhead sobre o vídeo e use **Marcar no Program Monitor** (ou **Pegar quadro do playhead**). Marque **Pontos** ou **Área** e escolha **Para trás**, **Os dois** ou **Para frente**.
-- Se o rastreio se perder, o playhead volta ao último quadro bom: arraste a marca e rastreie de novo na mesma direção. O que já estava certo é mantido.
-- Depois: **Selecionados seguem**, **Criar null**, **Travar** ou **Suavizar**. **Tirar dos clipes selecionados** remove o segundo Motion.
+**TRACK** (Mac)
+- Stop the playhead on the video and use **Marcar no Program Monitor** (mark on the Program Monitor) or **Pegar quadro do playhead** (grab the frame at the playhead). Choose **Pontos** (points) or **Área** (area), then **Para trás** (backward), **Os dois** (both) or **Para frente** (forward).
+- If tracking gets lost, the playhead returns to the last good frame: drag the mark and track again in the same direction. What was already right is kept.
+- Then: **Selecionados seguem** (selected clips follow), **Criar null** (create null), **Travar** (lock) or **Suavizar** (smooth). **Tirar dos clipes selecionados** (remove from selected clips) removes the second Motion effect.
 
 **BINDS**
-- O bind cola na próxima track livre no playhead: áudio a partir do A1; vídeo logo acima do que já está naquele trecho. Ao arrastar para a timeline, vale a track onde você soltar.
-- Clips sem efeitos nem keyframes (sons, overlays, trechos) são salvos e colocados direto pela API do Premiere: instantâneo, no quadro e na track exatos. Os outros usam o Colar do Premiere, que preserva tudo.
-- **+ CLIPE** salva o(s) clipe(s) selecionado(s). Clique no bind: cola no playhead (SOBRESCREVER ou INSERIR). Arraste para a timeline: cola na track e no ponto onde soltar (por trás, o Premiere recebe um marcador `VE_DROP_…` de 1 quadro que é trocado pelo bind).
-- **+ EFEITO** salva só os atributos de UM clip (o áudio linkado pode ir junto). Selecione outros clips na timeline e clique no efeito: ele usa o **Colar atributos** do Premiere, então vem tudo, com a curva dos keyframes. No **⋯** do efeito:
-  - **AJUSTAR AO TAMANHO DO CLIP**: a animação estica/encolhe para ocupar o clip inteiro;
-  - **ANIMAÇÃO NO FIM DO CLIP**: a animação fica grudada no fim (saídas);
-  - sem nenhuma: a animação fica no começo, no tempo original.
-  Clips de tamanhos diferentes recebem cada um a sua versão ajustada.
-  ⚠️ A janela Colar atributos lembra as caixinhas marcadas: deixe **Movimento**, **Opacidade** e **Volume** marcados (o VE_effects pede para desmarcá-los; quem usa os dois precisa escolher).
-- **⋯ de cada bind**: renomear, **+ TECLA**, mover para pasta, **ATÉ O PRÓXIMO CORTE** (o clipe colado termina no próximo corte da timeline), **JUNTAR** (combo: efeito nos selecionados + clipe no playhead num clique só) e excluir.
-- **Teclas de atalho**: F1–F20, teclado numérico ou combinações com ⌘/⌃/⌥. Funcionam em todo o Premiere (só com ele na frente) enquanto o painel estiver aberto — por um programinha próprio (`bin/vehub-keys`). O rodapé mostra `TECLAS n · ON`.
-- **Busca rápida** (⌕ ou ⌘K com o painel em foco, ou uma tecla em ⋯ MENU): procura nos binds e em todos os efeitos do Premiere. Enter usa; ⌘Enter (ou **+ BIND**) transforma um efeito do Premiere em bind, para pôr tecla.
-- **Pastas**: + PASTA cria; duplo clique renomeia (nome vazio apaga a pasta, não os binds). Binds novos entram na pasta aberta.
-- **DESFAZER** aparece ao lado da mensagem depois de usar um bind.
-- **⋯ MENU** (barra BINDS.DB): exportar a pasta aberta (`.vebinds`), importar um pacote, ordem MINHA / MAIS USADOS e tecla da busca rápida.
-- Os binds ficam em `~/Library/Application Support/VE_BINDS`, os mesmos do VE_BINDS.
+- A bind is pasted on the next free track at the playhead: audio from A1; video just above whatever is already there. When you drag it to the timeline, it goes on the track where you drop it.
+- Clips with no effects or keyframes (sounds, overlays, sections) are saved and placed directly through the Premiere API: instant, on the exact frame and track. Others use Premiere's Paste, which keeps everything.
+- **+ CLIPE** saves the selected clip(s). Click the bind to paste it at the playhead (SOBRESCREVER = overwrite, or INSERIR = insert). Drag it to the timeline to paste it on the track and position where you drop it (behind the scenes, Premiere gets a 1-frame `VE_DROP_…` marker that is replaced by the bind).
+- **+ EFEITO** saves only the attributes of ONE clip (linked audio can go with it). Select other clips on the timeline and click the effect: it uses Premiere's **Paste Attributes**, so everything comes along, including keyframe curves. In the effect's **⋯** menu:
+  - **AJUSTAR AO TAMANHO DO CLIP** (fit to clip length): the animation stretches or shrinks to fill the whole clip;
+  - **ANIMAÇÃO NO FIM DO CLIP** (animation at the end): the animation stays stuck to the end (exits);
+  - neither: the animation stays at the start, with its original timing.
+  Clips of different lengths each get their own adjusted version.
+  ⚠️ The Paste Attributes window remembers which boxes were ticked: keep **Motion**, **Opacity** and **Volume** ticked (VE_effects asks you to untick them; if you use both, you have to choose).
+- **⋯ on each bind**: rename, **+ TECLA** (add a shortcut), move to a folder, **ATÉ O PRÓXIMO CORTE** (the pasted clip ends at the next cut), **JUNTAR** (combine: effect on the selected clips + clip at the playhead in one click) and delete.
+- **Shortcuts**: F1–F20, numeric keypad or combinations with ⌘/⌃/⌥. They work anywhere in Premiere (only while it is in front) as long as the panel is open, through a small helper program (`bin/vehub-keys`). The footer shows `TECLAS n · ON`.
+- **Quick search** (⌕, or ⌘K with the panel focused, or a shortcut set in ⋯ MENU): searches your binds and all of Premiere's effects. Enter uses it; ⌘Enter (or **+ BIND**) turns a Premiere effect into a bind, so you can give it a shortcut.
+- **Folders**: + PASTA creates one; double-click renames it (an empty name deletes the folder, not the binds). New binds go into the open folder.
+- **DESFAZER** (undo) appears next to the message after you use a bind.
+- **⋯ MENU** (BINDS.DB bar): export the open folder (`.vebinds`), import a pack, sort by MINHA (mine) / MAIS USADOS (most used), and set the quick-search shortcut.
+- On Mac, binds are stored in `~/Library/Application Support/VE_BINDS`, shared with VE_BINDS.
 
-## Instalar
+## Install
 
-**Opção A: ZXP.** [Baixe o `VE_HUB-1.26.0.zxp`](https://github.com/viny-editor/VE_HUB/releases/download/v1.26.0/VE_HUB-1.26.0.zxp), arraste para o [ZXP Installer](https://aescripts.com/learn/zxp-installer/) e reabra o Premiere. O painel fica em **Janela › Extensões › Viny Edits Hub**.
+**Option A: ZXP (Mac and Windows).** [Download `VE_HUB-1.26.0.zxp`](https://github.com/viny-editor/VE_HUB/releases/download/v1.26.0/VE_HUB-1.26.0.zxp), drag it into [ZXP Installer](https://aescripts.com/learn/zxp-installer/) and restart Premiere. The panel is in **Window › Extensions › Viny Edits Hub**.
 
-**Opção B: desenvolvimento.** Baixe com `git clone https://github.com/viny-editor/VE_HUB.git` e rode dentro da pasta (quem baixar o ZIP do GitHub precisa tirar a quarentena dos programas de `bin/`, com `xattr -dr com.apple.quarantine .`):
+**Option B: development (Mac).** Run `git clone https://github.com/viny-editor/VE_HUB.git` and then, inside the folder (if you download the ZIP from GitHub instead, remove the quarantine from the programs in `bin/` with `xattr -dr com.apple.quarantine .`):
 
 ```bash
 defaults write com.adobe.CSXS.11 PlayerDebugMode 1
@@ -67,69 +84,140 @@ defaults write com.adobe.CSXS.12 PlayerDebugMode 1
 ln -s "$PWD" ~/Library/Application\ Support/Adobe/CEP/extensions/com.vinyedits.vehub
 ```
 
-Na primeira vez que usar BINDS, o macOS pede permissão: **Ajustes do Sistema › Privacidade e Segurança › Acessibilidade ›** ative o **Adobe Premiere Pro**.
+**Mac:** the first time you use BINDS, macOS asks for permission: **System Settings › Privacy & Security › Accessibility ›** turn on **Adobe Premiere Pro**.
 
-## Criar uma aba nova
+## Windows (experimental, not tested on a PC yet)
 
-1. Copie uma pasta de `client/tabs/`, por exemplo `client/tabs/assets` para `client/tabs/minhaaba/minhaaba.js`.
-2. No arquivo, registre a aba:
+1. Install the tools: `winget install Gyan.FFmpeg yt-dlp.yt-dlp DenoLand.Deno`
+2. Install the `.zxp` (option A). Without it, copy the plugin folder to `%APPDATA%\Adobe\CEP\extensions\com.vinyedits.vehub` and turn on `PlayerDebugMode` in `HKCU\Software\Adobe\CSXS.11`.
+3. Install the fonts Inter, Montserrat, Oswald and Bangers.
+4. Captions (optional, Python 3.10–3.12):
+   ```
+   py -m venv "%APPDATA%\VE_HUB\whisper"
+   "%APPDATA%\VE_HUB\whisper\Scripts\pip" install faster-whisper
+   "%APPDATA%\VE_HUB\whisper\Scripts\python" -c "from faster_whisper import WhisperModel; WhisperModel('large-v3-turbo', device='cpu', compute_type='int8')"
+   ```
+
+Clipboard, keys and menus use `bin/win/*.ps1` (PowerShell, with `ExecutionPolicy Bypass` only in the plugin's own process). Use Premiere's default shortcuts (Shift+3, Ctrl+C/V, Ctrl+Alt+V).
+
+Test script for Windows: save and paste a bind (with an effect), a shortcut, paste attributes, the adjustment layer, text, nest and paste image icons, download, AutoCut, captions.
+
+## Limitations
+
+- Built and tested on macOS. Windows support is experimental (see above).
+- DOWNLOAD needs `yt-dlp`, `ffmpeg` and `deno` installed.
+- Native ease, the graph on Effect Controls, TRACK and Program Monitor marking only exist on Apple Silicon Macs, and were only tested on Premiere Pro 27.0.1.
+- The native library uses Premiere's internal functions, which are not a public Adobe API: an update can break it. If it cannot find what it needs, CURVAS writes frame by frame and the graph button disappears; marking on the monitor may fail (mark in the panel instead).
+
+## Captions (Tools › Legendas)
+
+Transcribes the selected clip on your own computer and creates the caption track. On Mac it needs Apple Silicon, `ffmpeg` and `mlx-whisper`, with the `whisper-large-v3-turbo` model (about 1.6 GB). Setup:
+
+```bash
+python3 -m venv "$HOME/Library/Application Support/VE_HUB/whisper"
+"$HOME/Library/Application Support/VE_HUB/whisper/bin/pip" install mlx-whisper
+"$HOME/Library/Application Support/VE_HUB/whisper/bin/python" -c "from huggingface_hub import snapshot_download; snapshot_download('mlx-community/whisper-large-v3-turbo')"
+```
+
+To use an `mlx-whisper` you already have, save `{"python": "/path/to/venv/bin/python"}` in `~/Library/Application Support/VE_HUB/captions.json`.
+
+AUTOCUT: cuts only the selected tracks or all of them; **DESFAZER AUTOCUT** reverts the last cut using Premiere's undo (only while the panel is open). Caption tracks are not cut.
+
+## What's new
+
+**1.26**
+- **CURVAS** on Mac: native ease with ⌘Z and a graph over Effect Controls (value and speed, each can be turned on or off).
+- New **PARENT** and **TRACK** tabs, with marking on the Program Monitor and correction from the last good frame.
+- A warning when Premiere stops responding to scripts for 15 s.
+
+**1.25**: small panel. Below 470 px of height, title and tabs become one line, the footer disappears and, if there is room, screens use two columns.
+
+**1.24**
+- Removed the per-project time counter.
+
+**1.23** (Mac only)
+- **Detached window** (↗ button at the top): the Hub opens as its own app, with a Dock icon. The panel turns into a notice with *Trazer janela para frente* (bring window to front) and *Voltar para dentro do Premiere* (back into Premiere), and must stay open. The pin keeps the window above Premiere.
+  - `bin/Viny Edits Hub.app` (from `helper/vehub-app.swift`, build with `./build-app.sh`) only draws the screen. `client/core/remote.js` mimics the panel's `require`/`cep` and `client/core/bridge.js` runs things in the panel. They talk over stdin/stdout, with no network port. A new Node method used in a tab must exist in both files.
+
+**1.22**
+- Effects without masks are recreated through the API (`client/core/fxdirect.js` + `vf_direct` in the host): no clipboard and no Paste Attributes window, about 0.1 s. Every value is read back; whatever the API cannot recreate (mask, curved keyframe, animated position, Lumetri curves/LUT, plugins' internal data, nested clip) still goes through pasting.
+- Pasting on Mac through `bin/ve-paste` (`client/core/paste.js`): about 0.6 s instead of 1.2 s. `bin/clipboard.js` remains as a fallback.
+
+**1.21**
+- AUTOCUT: waveform with the cuts on top. Click a silence to keep it (green) or remove it (red); clicking outside moves the playhead; scroll zooms, Shift+scroll pans, double-click shows everything.
+- Shortcut and quick-search errors appear in a floating notice over Premiere (Mac only; `TOAST` command of `bin/vehub-keys`).
+- Footer › DISCORD: "Editando no Premiere Pro" status (`client/core/discord.js`). Off by default. Needs the Application ID of an app created at discord.com/developers; to ship it ready, fill in `APP_ID` in the file. The project name only shows if you tick the option.
+
+**1.20**
+- AUTOCUT: range (selected clips, In/Out or the whole sequence), presets and your own saved rhythms, minimum speech, separate padding before/after, instant recalculation and cutting into a new sequence (the original stays untouched). The voice is the selected clip's track.
+- ASSETS: thumbnail grid (video thumbnails live in `VE_HUB/thumbs`), sort by name/date/size and **1 click** to place at the playhead.
+- Quick search: typing a number (e.g. `130`) changes the scale of the selected clips; **+ BIND** turns it into a bind with a shortcut.
+
+Tools › Escala: dotted line with end caps and a measurement (`mogrt/VE Escala.mogrt`, generated by `helper/criar-escala.jsx`).
+
+## Add a new tab
+
+1. Copy a folder from `client/tabs/`, for example `client/tabs/assets` to `client/tabs/mytab/mytab.js`.
+2. In the file, register the tab:
 
    ```js
    VE.tab({
-     id: 'minhaaba',
-     label: 'MINHA ABA',
-     html: '<div class="panel tool"><p class="msg" data-r="msg">Oi</p></div>',
+     id: 'mytab',
+     label: 'MY TAB',
+     html: '<div class="panel tool"><p class="msg" data-r="msg">Hi</p></div>',
      init: function (ui) {
-       // ui.r('nome')   → elemento com data-r="nome" desta aba
+       // ui.r('name')   → element with data-r="name" in this tab
        // ui.status(msg, 'ok' | 'err' | 'work')
-       // ui.badge('3')  → contador ao lado do nome da aba
+       // ui.badge('3')  → counter next to the tab name
      }
    });
    ```
 
-3. Adicione a linha `<script src="tabs/minhaaba/minhaaba.js"></script>` em `client/index.html`. A ordem das linhas é a ordem das abas.
-4. Se precisar do Premiere, crie a função em `host/host.jsx` e chame `VE.call('minhaFuncao', arg1, arg2)`. Ela devolve o JSON já lido.
+3. Add the line `<script src="tabs/mytab/mytab.js"></script>` to `client/index.html`. The order of the lines is the order of the tabs.
+4. If you need Premiere, create the function in `host/host.jsx` and call `VE.call('myFunction', arg1, arg2)`. It returns the parsed JSON.
 
-Funções do núcleo (`client/core/core.js`):
-- `VE.jsx(código)` e `VE.call(fn, ...args)` falam com o Premiere.
-- `VE.run(programa, args)` roda um programa do sistema.
-- `VE.dataDir(nome)`, `VE.loadJSON` e `VE.saveJSON` guardam dados.
-- `VE.askName(...)` abre a caixa de nome.
-- `VE.node` dá acesso a `fs`, `path`, `os` e `child_process`.
+Core functions (`client/core/core.js`):
+- `VE.jsx(code)` and `VE.call(fn, ...args)` talk to Premiere.
+- `VE.run(program, args)` runs a system program.
+- `VE.dataDir(name)`, `VE.loadJSON` and `VE.saveJSON` store data.
+- `VE.askName(...)` opens the name box.
+- `VE.node` gives access to `fs`, `path`, `os` and `child_process`.
 
-Um duplo clique na versão (ex.: **v1.19**) recarrega o painel e o ExtendScript, sem reabrir o Premiere.
+Double-clicking the version (e.g. **v1.19**) reloads the panel and the ExtendScript without restarting Premiere.
 
-## Estrutura
+## Structure
 
 ```
-CSXS/manifest.xml      extensão com.vinyedits.vehub
-host/host.jsx          ExtendScript: vb_* (BINDS) e vh_* (importar / colocar no playhead)
-bin/clipboard.js       ajudante JXA do BINDS (clipboard, colar, colar atributos, desfazer)
-bin/vehub-keys         teclas de atalho globais (compilado de helper/vehub-keys.swift)
-bin/VECurvas_*.bundle  biblioteca nativa: ease, gráfico e marcação no monitor (de native/curvas/)
-bin/ve-track           rastreador (de native/tracker/)
-helper/                código-fonte dos programas em Swift
-native/                código-fonte em C++ da biblioteca nativa e do rastreador, com os testes
-client/index.html      casca do hub (topo, abas, rodapé)
-client/core/           núcleo (core.js) e estilos (style.css, hub.css)
-client/tabs/<aba>/     um módulo por aba
-build-app.sh           compila a janela separada (bin/Viny Edits Hub.app)
-build-zxp.sh           gera dist/VE_HUB-<versão>.zxp assinado
+CSXS/manifest.xml      extension com.vinyedits.vehub
+host/host.jsx          ExtendScript: vb_* (BINDS) and vh_* (import / place at playhead)
+bin/clipboard.js       JXA helper for BINDS (clipboard, paste, paste attributes, undo)
+bin/vehub-keys         global shortcuts (built from helper/vehub-keys.swift)
+bin/VECurvas_*.bundle  native library: ease, graph and monitor marking (from native/curvas/)
+bin/ve-track           tracker (from native/tracker/)
+helper/                Swift source of the helper programs
+native/                C++ source of the native library and tracker, with tests
+client/index.html      hub shell (header, tabs, footer)
+client/core/           core (core.js) and styles (style.css, hub.css)
+client/tabs/<tab>/     one module per tab
+build-app.sh           builds the detached window (bin/Viny Edits Hub.app)
+build-zxp.sh           creates the signed dist/VE_HUB-<version>.zxp
 ```
 
-## Dados
+## Data
 
-Ficam em `~/Library/Application Support/`:
-- `VE_HUB/hub.json`: aba aberta e se o Hub está na janela separada (`out`).
-- `VE_HUB/assets.json`: pastas linkadas e filtro.
-- `VE_HUB/download.json`: fila.
+On Mac, stored in `~/Library/Application Support/`:
+- `VE_HUB/hub.json`: open tab and whether the Hub is in the detached window (`out`).
+- `VE_HUB/assets.json`: linked folders and filter.
+- `VE_HUB/download.json`: queue.
 - `VE_BINDS/`: binds.
 
-## Aviso de versão nova
+## New version notice
 
-O rodapé mostra **NOVA vX ↗** quando sair uma [Release](https://github.com/viny-editor/VE_HUB/releases) mais nova (a tag é a versão, como `v1.26.0`). O repositório consultado fica em `GITHUB_REPO`, em `client/core/core.js`.
+The footer shows **NOVA vX ↗** when a newer [Release](https://github.com/viny-editor/VE_HUB/releases) is out (the tag is the version, like `v1.26.0`). The repository it checks is set in `GITHUB_REPO`, in `client/core/core.js`.
 
-## Recompilar o programa de teclas
+## Building
+
+**Shortcut program:**
 
 ```bash
 swiftc -O -target arm64-apple-macos11 helper/vehub-keys.swift -o /tmp/k-arm
@@ -137,11 +225,9 @@ swiftc -O -target x86_64-apple-macos13 helper/vehub-keys.swift -o /tmp/k-x86
 lipo -create /tmp/k-arm /tmp/k-x86 -output bin/vehub-keys && codesign -s - -f bin/vehub-keys
 ```
 
-O `bin/ve-paste` (de `helper/ve-paste.swift`) e o `bin/ve-dialog` (de `helper/ve-dialog.swift`) são compilados do mesmo jeito.
+`bin/ve-paste` (from `helper/ve-paste.swift`) and `bin/ve-dialog` (from `helper/ve-dialog.swift`) are built the same way.
 
-## Recompilar a biblioteca nativa e o rastreador
-
-Em um Mac com Apple Silicon, com as ferramentas de linha de comando do Xcode (e o Node, para o teste das contas do TRACK):
+**Native library and tracker** (on an Apple Silicon Mac, with the Xcode command line tools, and Node for the TRACK math test):
 
 ```bash
 ./native/curvas/build.sh
@@ -151,79 +237,12 @@ Em um Mac com Apple Silicon, com as ferramentas de linha de comando do Xcode (e 
 ./native/tracker/build.sh
 ```
 
-Os dois rodam os testes e copiam o resultado para `bin/`. O gráfico e a marcação no monitor têm testes próprios (`native/curvas/test/overlay.sh` e `monitor.sh`). O Premiere não recarrega uma biblioteca com o mesmo nome: a cada mudança, troque o número em `native/curvas/build.sh` e em `LIB` (`client/tabs/curves/curves.js`).
+Both run the tests and copy the result to `bin/`. The graph and monitor marking have their own tests (`native/curvas/test/overlay.sh` and `monitor.sh`). Premiere does not reload a library with the same name: on every change, bump the number in `native/curvas/build.sh` and in `LIB` (`client/tabs/curves/curves.js`).
 
-## Gerar o .zxp
-
-```bash
-ZXPSIGN=/caminho/ZXPSignCmd ./build-zxp.sh
-```
-
-Usa o mesmo certificado Viny Edits do VE_BINDS (`../VE_BINDS-signing`).
-
-## Limitações
-
-- Feito e testado no macOS. O suporte a Windows é experimental (veja abaixo).
-- DOWNLOAD precisa do `yt-dlp`, `ffmpeg` e `deno` instalados.
-- O ease nativo, o gráfico no Effect Controls, o TRACK e a marcação no Program Monitor só existem no Mac com Apple Silicon, e foram testados apenas no Premiere Pro 27.0.1.
-- A biblioteca nativa usa funções internas do Premiere, que não são uma API pública da Adobe: uma atualização pode quebrá-la. Se ela não encontrar o que precisa, a CURVAS escreve quadro a quadro e o botão do gráfico some; a marcação no monitor pode falhar (marque pelo painel).
-
-## Legendas (Tools › Legendas)
-
-Transcreve o clip selecionado no próprio computador (Mac com Apple Silicon) e cria a faixa de legendas. Precisa do `ffmpeg` e do `mlx-whisper`, com o modelo `whisper-large-v3-turbo` (≈1,6 GB). Instalação:
+**The .zxp:**
 
 ```bash
-python3 -m venv "$HOME/Library/Application Support/VE_HUB/whisper"
-"$HOME/Library/Application Support/VE_HUB/whisper/bin/pip" install mlx-whisper
-"$HOME/Library/Application Support/VE_HUB/whisper/bin/python" -c "from huggingface_hub import snapshot_download; snapshot_download('mlx-community/whisper-large-v3-turbo')"
+ZXPSIGN=/path/to/ZXPSignCmd ./build-zxp.sh
 ```
 
-Para usar um `mlx-whisper` que já existe, grave `{"python": "/caminho/do/venv/bin/python"}` em `~/Library/Application Support/VE_HUB/captions.json`.
-
-AUTOCUT: corta só as tracks selecionadas ou todas; **DESFAZER AUTOCUT** volta o último corte usando o desfazer do Premiere (só enquanto o painel estiver aberto). Faixas de legenda não são cortadas.
-
-Novidades da 1.26:
-- **CURVAS** no Mac: ease nativo com ⌘Z e gráfico sobre o Effect Controls (value e speed, cada um liga e desliga).
-- Abas novas **PARENT** e **TRACK**, com marcação no Program Monitor e correção a partir do último quadro bom.
-- Aviso quando o Premiere fica 15 s sem responder a scripts.
-
-Novidades da 1.25: painel pequeno. Com menos de 470 px de altura, título e abas viram uma linha só, o rodapé some e, se houver largura, as telas ficam em duas colunas.
-
-Novidades da 1.24:
-- Saiu a contagem de tempo por projeto.
-
-Novidades da 1.23 (só no Mac):
-- **Janela separada** (botão ↗ no topo): o Hub abre como aplicativo próprio, com ícone no Dock. O painel vira um aviso com *Trazer janela para frente* e *Voltar para dentro do Premiere*, e precisa ficar aberto. O alfinete mantém a janela sobre o Premiere.
-  - `bin/Viny Edits Hub.app` (de `helper/vehub-app.swift`, compile com `./build-app.sh`) só desenha a tela. `client/core/remote.js` imita o `require`/`cep` do painel e `client/core/bridge.js` executa no painel. A conversa é por stdin/stdout, sem porta de rede. Método novo do Node usado numa aba precisa existir nos dois arquivos.
-
-Novidades da 1.22:
-- Efeitos sem máscara são recriados pela API (`client/core/fxdirect.js` + `vf_direct` no host): sem clipboard e sem a janela Paste Attributes, ~0,1 s. Cada valor é lido de volta; o que a API não recria (máscara, keyframe com curva, posição animada, curvas/LUT da Lumetri, dados internos de plugins, clip aninhado) continua indo por colagem.
-- Colagem no Mac por `bin/ve-paste` (`client/core/paste.js`): ~0,6 s em vez de ~1,2 s. O `bin/clipboard.js` fica de reserva.
-
-Novidades da 1.21:
-- AUTOCUT: forma de onda com os cortes por cima. Clique num silêncio para mantê-lo (verde) ou tirá-lo (vermelho); clique fora leva a agulha; rolagem dá zoom, Shift+rolagem anda, duplo clique mostra tudo.
-- Erro de atalho ou da busca rápida aparece num aviso flutuante sobre o Premiere (só no Mac; comando `TOAST` do `bin/vehub-keys`).
-- Rodapé › DISCORD: status "Editando no Premiere Pro" (`client/core/discord.js`). Vem desligado. Precisa do Application ID de um app criado em discord.com/developers; para já vir pronto, preencha `APP_ID` no arquivo. O nome do projeto só aparece se marcar a opção.
-
-Novidades da 1.20:
-- AUTOCUT: trecho (selecionados, In/Out ou sequência inteira), ritmos prontos e salvos por você, fala mínima, folga antes/depois separadas, recálculo na hora e corte numa sequência nova (a original fica intacta). A voz é a track do clip selecionado.
-- ASSETS: grade de miniaturas (as de vídeo ficam em `VE_HUB/thumbs`), ordem por nome/data/tamanho e **1 clique** para colocar no playhead.
-- Busca rápida: digitar um número (ex.: `130`) muda a escala dos clips selecionados; **+ BIND** transforma em bind com tecla.
-
-Tools › Escala: linha pontilhada com bordas e medida (`mogrt/VE Escala.mogrt`, gerado por `helper/criar-escala.jsx`).
-
-## Windows (experimental, ainda não testado num PC)
-
-1. Instale os programas: `winget install Gyan.FFmpeg yt-dlp.yt-dlp DenoLand.Deno`
-2. Copie a pasta do plugin para `%APPDATA%\Adobe\CEP\extensions\com.vinyedits.vehub` (sem .zxp assinado, ative o `PlayerDebugMode` em `HKCU\Software\Adobe\CSXS.11`).
-3. Instale as fontes Inter, Montserrat, Oswald e Bangers.
-4. Legendas (opcional, Python 3.10–3.12):
-   ```
-   py -m venv "%APPDATA%\VE_HUB\whisper"
-   "%APPDATA%\VE_HUB\whisper\Scripts\pip" install faster-whisper
-   "%APPDATA%\VE_HUB\whisper\Scripts\python" -c "from faster_whisper import WhisperModel; WhisperModel('large-v3-turbo', device='cpu', compute_type='int8')"
-   ```
-
-Clipboard, teclas e menus usam `bin/win/*.ps1` (PowerShell, com `ExecutionPolicy Bypass` só no processo do plugin). Use os atalhos padrão do Premiere (Shift+3, Ctrl+C/V, Ctrl+Alt+V).
-
-Roteiro de teste no Windows: salvar e colar um bind (com efeito), tecla de atalho, colar atributos, ícones de camada de ajuste, texto, aninhar e colar imagem, download, AutoCut, legendas.
+It uses the same Viny Edits certificate as VE_BINDS (`../VE_BINDS-signing`).
