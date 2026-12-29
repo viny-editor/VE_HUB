@@ -6,7 +6,7 @@ Hub de ferramentas para o Adobe Premiere Pro (macOS). Um painel só, com abas, n
 
 <a href="https://github.com/viny-editor/VE_HUB/releases/download/v1.26.0/VE_HUB-1.26.0.zxp"><img src="docs/img/baixar.svg" alt="Baixar o instalador (.zxp)" width="360" height="72"></a>
 
-**[Guia com fotos: o que cada função faz](https://viny-editor.github.io/VE_HUB/)**
+**[Guia com fotos: o que cada função faz](https://viny-editor.github.io/VE_HUB/pt-br.html)**
 
 | Aba | O que faz |
 |---|---|

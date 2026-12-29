@@ -4,11 +4,9 @@
 
 A tool hub for Adobe Premiere Pro, on macOS and Windows (experimental). One panel, with tabs, in the Viny Edits retro look. The panel's interface is in Portuguese (Brazil); this page shows the button names as they appear on screen.
 
-<a href="https://github.com/viny-editor/VE_HUB/releases/download/v1.26.0/VE_HUB-1.26.0.zxp"><img src="docs/img/download-mac.svg" alt="Download for macOS" width="320" height="72"></a> <a href="https://github.com/viny-editor/VE_HUB/releases/download/v1.26.0/VE_HUB-1.26.0.zxp"><img src="docs/img/download-windows.svg" alt="Download for Windows (experimental)" width="320" height="72"></a>
+<a href="https://github.com/viny-editor/VE_HUB/releases/download/v1.26.0/VE_HUB-1.26.0.zxp"><img src="docs/img/download-mac.svg" alt="Download for macOS" width="260"></a> <a href="https://github.com/viny-editor/VE_HUB/releases/download/v1.26.0/VE_HUB-1.26.0.zxp"><img src="docs/img/download-windows.svg" alt="Download for Windows (experimental)" width="260"></a> <a href="https://viny-editor.github.io/VE_HUB/"><img src="docs/img/guide.svg" alt="Visual guide: what each function does" width="260"></a>
 
-Both buttons download the same file: one `.zxp` for both systems.
-
-**[Visual guide: what each function does](https://viny-editor.github.io/VE_HUB/)** (in Portuguese, with screenshots)
+Both download buttons give you the same file: one `.zxp` for both systems. The visual guide is also [in Portuguese](https://viny-editor.github.io/VE_HUB/pt-br.html).
 
 ## Mac and Windows
 

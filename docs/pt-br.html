@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guia do Viny Edits Hub</title>
+<meta name="description" content="O que cada função do Viny Edits Hub faz no Premiere Pro, com fotos.">
+<style>
+/* cores e letra do próprio painel; índice à esquerda, texto ao lado da foto */
+:root { color-scheme: dark; --bg: #0a1020; --card: #101930; --line: #1b2744; --line-2: #2a3a61; --text: #e8eeff; --muted: #9aa8cc; --accent: #6d9bff; --solid: #3b6fe0;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 var(--font); }
+a { color: var(--accent); }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pagina { max-width: 1120px; margin: 0 auto; padding: 0 20px 64px; }
+header { padding: 40px 0 28px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 20px 40px; align-items: flex-end; justify-content: space-between; }
+.marca { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--muted); }
+.marca i { width: 10px; height: 10px; border-radius: 3px; background: var(--accent); }
+.marca a { margin-left: 8px; font-weight: 400; font-size: 14px; }
+h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.1; margin: 10px 0 8px; letter-spacing: -.01em; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); max-width: 56ch; }
+.baixar { display: inline-block; background: var(--solid); color: #fff; text-decoration: none; font-weight: 600; padding: 12px 20px; border-radius: 10px; }
+.baixar + small { display: block; color: var(--muted); margin-top: 6px; font-size: 13px; }
+.corpo { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 40px; align-items: start; }
+nav { position: sticky; top: 16px; padding-top: 28px; display: flex; flex-direction: column; gap: 2px; }
+nav a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 7px; font-size: 14px; }
+nav a:hover { background: rgba(79,140,255,.14); color: var(--text); }
+section { padding: 36px 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 32px; align-items: start; }
+section.larga { display: block; }
+h2 { font-size: 26px; margin: 0 0 6px; line-height: 1.2; }
+h3 { font-size: 16px; margin: 0 0 4px; }
+.resumo { font-size: 18px; margin: 0 0 16px; }
+ol { margin: 0 0 16px; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+ol li::marker { color: var(--accent); font-weight: 700; }
+.nota { margin: 0; color: var(--muted); font-size: 14px; border-left: 3px solid var(--line-2); padding-left: 12px; }
+.imagens { display: flex; flex-direction: column; gap: 20px; }
+figure { margin: 0; }
+img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line-2); border-radius: 10px; }
+.painel { margin: 0 auto; }
+figcaption { color: var(--muted); font-size: 13px; margin-top: 8px; text-align: center; }
+.grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 28px 24px; margin-top: 20px; align-items: start; }
+.grade article p { margin: 0; color: var(--muted); font-size: 14px; }
+.recorte { width: 100%; margin-bottom: 10px; }
+.larga figure.cheia { margin-top: 20px; }
+.grupo { margin-top: 24px; }
+.icones { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.icones li { display: flex; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.icones p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.ic { flex: none; width: 36px; height: 36px; border-radius: 8px; background: var(--bg); display: grid; place-items: center; color: #b9ccff; }
+.ic svg { width: 22px; height: 22px; }
+.tabela { overflow-x: auto; margin-top: 16px; }
+table { border-collapse: collapse; width: 100%; min-width: 480px; font-size: 14.5px; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+code { background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; font-size: .9em; }
+footer { color: var(--muted); font-size: 13px; padding-top: 24px; }
+@media (max-width: 900px) {
+  .corpo { display: block; }
+  nav { position: static; flex-direction: row; flex-wrap: wrap; padding-top: 16px; }
+  nav a { border: 1px solid var(--line); }
+  section { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+</head>
+<body>
+<div class="pagina">
+<header>
+  <div>
+    <div class="marca"><i></i>Viny Edits Hub <a href="index.html" hreflang="en" lang="en">English</a></div>
+    <h1>O que cada função faz</h1>
+    <p>Um painel só, com abas, dentro do Premiere Pro. Feito no Mac, para edição do dia a dia: atalhos, assets, animação, rastreio e cortes.</p>
+  </div>
+  <div><a class="baixar" href="https://github.com/viny-editor/VE_HUB/releases/download/v1.26.0/VE_HUB-1.26.0.zxp">⬇ Baixar o instalador (.zxp)</a><small>Versão 1.26.0, 1,3 MB. O download começa na hora.</small></div>
+</header>
+<div class="corpo">
+<nav aria-label="Funções">
+  <a href="#instalar">Instalar</a><a href="#binds">Binds</a><a href="#download">Download</a><a href="#assets">Assets</a><a href="#watch">Watch</a><a href="#curvas">Curvas</a>
+  <a href="#parent">Parent</a><a href="#track">Track</a><a href="#tools">Tools</a><a href="#autocut">AutoCut</a><a href="#barra">Barra de ícones</a><a href="#extras">Extras</a><a href="#precisa">O que precisa</a>
+</nav>
+<main>
+
+<section id="instalar" class="larga">
+  <h2>Instalar</h2>
+  <ol>
+    <li><a href="https://github.com/viny-editor/VE_HUB/releases/download/v1.26.0/VE_HUB-1.26.0.zxp">Baixe o arquivo .zxp</a> (versão 1.26.0).</li>
+    <li>Arraste o arquivo para o <a href="https://aescripts.com/learn/zxp-installer/">ZXP Installer</a>.</li>
+    <li>Reabra o Premiere e abra <b>Janela › Extensões › Viny Edits Hub</b>.</li>
+    <li>Para os Binds, ative o Adobe Premiere Pro em <b>Ajustes do Sistema › Privacidade e Segurança › Acessibilidade</b>.</li>
+  </ol>
+</section>
+
+
+<section id="binds">
+  <div class="texto">
+    <h2>Binds</h2>
+    <p class="resumo">Guarda clipes e efeitos que você usa sempre e os coloca de volta com um clique ou uma tecla.</p>
+    <ol><li>Selecione um clipe na timeline e clique em <b>+ Clipe</b>, para guardar o clipe inteiro, ou em <b>+ Efeito</b>, para guardar só os efeitos, o Movimento e os keyframes dele.</li><li>Num bind de clipe, clique para colar no playhead ou arraste até a timeline. Num bind de efeito, selecione os clipes e clique nele.</li><li>No menu <b>⋯</b> de cada um, dê uma tecla de atalho, mova para uma pasta ou junte um efeito com um clipe.</li></ol>
+    <p class="nota">A busca rápida (⌘K) acha os seus binds e os efeitos do Premiere. Digitar um número, como 130, muda a escala dos clipes selecionados. Dá para exportar e importar pacotes de binds.</p>
+  </div>
+  <div class="imagens"><figure><img class="painel" src="img/binds.png" alt="Aba Binds com a lista de binds salvos" width="380" height="760" loading="lazy"><figcaption>Binds salvos, com pastas e teclas</figcaption></figure><figure><img class="painel" src="img/busca.png" alt="Janela de busca rápida sobre a aba Binds" width="380" height="620" loading="lazy"><figcaption>Busca rápida</figcaption></figure></div>
+</section>
+
+
+<section id="download">
+  <div class="texto">
+    <h2>Download</h2>
+    <p class="resumo">Baixa vídeo ou áudio de um link do YouTube e já importa no projeto.</p>
+    <ol><li>Cole o link.</li><li>Escolha <b>Vídeo</b> (1080p, 720p ou máxima) ou <b>Áudio</b> (WAV ou MP3). Marque <b>Só um trecho</b> para baixar um pedaço.</li><li>Escolha a pasta do projeto ou Downloads e clique em <b>Baixar e importar</b>.</li></ol>
+    <p class="nota">Precisa de yt-dlp, ffmpeg e deno no Mac. Use só com vídeos que você tem direito de usar.</p>
+  </div>
+  <div class="imagens"><figure><img class="painel" src="img/download.png" alt="Aba Download com o campo de link e a fila" width="380" height="560" loading="lazy"></figure></div>
+</section>
+
+
+<section id="assets">
+  <div class="texto">
+    <h2>Assets</h2>
+    <p class="resumo">Navega pelas suas pastas de SFX, músicas e imagens sem sair do Premiere.</p>
+    <ol><li>Clique em <b>+ Pasta</b> e escolha uma pasta do computador.</li><li>Procure pelo nome ou filtre por áudio, vídeo ou imagem. Um clique toca a prévia do áudio.</li><li>Arraste para a timeline, ou dê dois cliques para o arquivo cair no playhead numa track livre.</li></ol>
+    <p class="nota">Dá para ver em lista ou em grade com miniaturas. Deslinkar uma pasta não apaga nada do disco.</p>
+  </div>
+  <div class="imagens"><figure><img class="painel" src="img/assets.png" alt="Aba Assets listando pastas e arquivos de efeitos sonoros" width="380" height="700" loading="lazy"></figure></div>
+</section>
+
+
+<section id="watch">
+  <div class="texto">
+    <h2>Watch</h2>
+    <p class="resumo">Vigia uma pasta do Finder e importa sozinho o que chegar nela.</p>
+    <ol><li>Clique em <b>Escolher pasta</b> para ligar uma pasta a este projeto.</li><li>Marque as subpastas que quer vigiar.</li><li>Com <b>Auto sync</b> ligado, cada arquivo novo vai para um bin com o mesmo nome da subpasta.</li></ol>
+    <p class="nota"><b>Importar existentes</b> traz o que já estava lá.</p>
+  </div>
+  <div class="imagens"><figure><img class="painel" src="img/watch.png" alt="Aba Watch com subpastas marcadas" width="380" height="560" loading="lazy"></figure></div>
+</section>
+
+
+<section id="curvas">
+  <div class="texto">
+    <h2>Curvas</h2>
+    <p class="resumo">Muda o jeito que a animação acelera e freia entre os keyframes.</p>
+    <ol><li>Selecione um clipe com dois ou mais keyframes.</li><li>Desenhe a curva, em Valor ou Velocidade, ou escolha uma pronta: Suave, Ease in, Quicar, Elástico e outras.</li><li>Clique em <b>Aplicar curva</b>. <b>Tirar curva</b> deixa só os seus keyframes, com movimento linear.</li><li>No Mac, <b>Gráfico no Effect Controls</b> abre o gráfico em cima do painel do Premiere, para arrastar as alças ali.</li></ol>
+    <p class="nota">No Mac com Apple Silicon a curva vai para o ease nativo dos keyframes, e ⌘Z desfaz. Sem isso, o Hub escreve a animação quadro a quadro.</p>
+  </div>
+  <div class="imagens"><figure><img class="painel" src="img/curvas.png" alt="Aba Curvas com o editor de curva" width="380" height="921" loading="lazy"><figcaption>Editor no painel</figcaption></figure><figure><img class="painel" src="img/grafico.png" alt="Gráfico de valor e velocidade com alças" width="404" height="437" loading="lazy"><figcaption>O gráfico que abre sobre o Effect Controls</figcaption></figure></div>
+</section>
+
+
+<section id="parent">
+  <div class="texto">
+    <h2>Parent</h2>
+    <p class="resumo">Prende um clipe em outro: o filho segue a posição, a escala e a rotação do pai.</p>
+    <ol><li>Selecione na timeline o clipe que vai seguir (pode ser mais de um).</li><li>Na lista, clique no clipe que ele deve seguir.</li><li>Anime o pai como sempre. Com o Hub aberto, o filho se atualiza sozinho.</li></ol>
+    <p class="nota">O filho ganha um segundo efeito Motion calculado, e o seu primeiro Motion continua livre. ⌘Z logo depois de vincular desfaz.</p>
+  </div>
+  <div class="imagens"><figure><img class="painel" src="img/parent.png" alt="Aba Parent com dois vínculos ativos" width="380" height="560" loading="lazy"></figure></div>
+</section>
+
+<section id="track" class="larga">
+  <h2>Track</h2>
+  <p class="resumo">Acompanha um ponto ou uma área do vídeo para outro clipe seguir, ou para estabilizar a imagem.</p>
+  <ol>
+    <li>Pare o playhead sobre o vídeo e clique em <b>Marcar no Program Monitor</b> (ou <b>Pegar quadro do playhead</b>).</li>
+    <li>Marque um ou dois <b>pontos</b>, ou uma <b>área</b>, e escolha <b>Para trás</b>, <b>Os dois</b> ou <b>Para frente</b>.</li>
+    <li>Use o resultado: <b>Selecionados seguem</b>, <b>Criar null</b>, <b>Travar</b> ou <b>Suavizar</b>.</li>
+    <li>Se o rastreio se perder, o playhead volta ao último quadro bom. Arraste a marca e rastreie de novo: o que estava certo é mantido.</li>
+  </ol>
+  <p class="nota">Só no Mac com Apple Silicon, com ffmpeg.</p>
+  <figure class="cheia"><img class="" src="img/monitor.png" alt="Área marcada sobre um balão no Program Monitor, com a barra de rastreio" width="679" height="382" loading="lazy"><figcaption>Marcação direto no Program Monitor (cena ilustrativa)</figcaption></figure>
+  <figure class="cheia"><img class="painel" src="img/track.png" alt="Aba Track com a área marcada e as opções de uso do rastreio" width="380" height="947" loading="lazy"><figcaption>A mesma marcação feita no painel</figcaption></figure>
+</section>
+
+<section id="tools" class="larga">
+  <h2>Tools</h2>
+  <p class="resumo">Seis ferramentas de animação, texto e marcação.</p>
+  <div class="grade">
+    <article><img class="recorte" src="img/batidas.png" alt="Tools, Batidas" width="380" height="187.5" loading="lazy"><h3>Batidas</h3><p>Ouve a música selecionada e marca o ritmo no próprio clipe: toda batida, de 2 em 2 ou de 4 em 4. Precisa de ffmpeg.</p></article>
+    <article><img class="recorte" src="img/bounce.png" alt="Tools, Bounce" width="380" height="247.5" loading="lazy"><h3>Bounce</h3><p>Entrada ou saída com salto no clipe selecionado: Pop, Quicar, Cair, Subir ou De lado.</p></article>
+    <article><img class="recorte" src="img/texto.png" alt="Tools, Texto animado" width="380" height="609" loading="lazy"><h3>Texto animado</h3><p>Escreva, escolha o estilo, a fonte e a cor, e crie no playhead. Depois dá para mudar tudo em Properties.</p></article>
+    <article><img class="recorte" src="img/contador.png" alt="Tools, Contador" width="380" height="589" loading="lazy"><h3>Contador</h3><p>Números subindo ou descendo, com prefixo, sufixo e casas decimais.</p></article>
+    <article><img class="recorte" src="img/legendas.png" alt="Tools, Legendas" width="380" height="264.5" loading="lazy"><h3>Legendas</h3><p>Transcreve a voz do clipe no próprio computador e cria a faixa de legendas. Precisa de Mac com Apple Silicon, ffmpeg e mlx-whisper.</p></article>
+    <article><img class="recorte" src="img/escala.png" alt="Tools, Escala" width="380" height="251.5" loading="lazy"><h3>Escala</h3><p>Linha pontilhada com bordas e a medida escrita, para dar noção de tamanho.</p></article>
+  </div>
+</section>
+
+
+<section id="autocut">
+  <div class="texto">
+    <h2>AutoCut</h2>
+    <p class="resumo">Tira os silêncios de uma gravação de voz.</p>
+    <ol><li>Selecione o clipe com a voz e clique em <b>Analisar</b>.</li><li>Na onda de áudio, o vermelho é o que sai. Clique num silêncio para mantê-lo.</li><li>Escolha <b>Cortar e juntar</b> ou <b>Deixar buraco</b> e clique em <b>Cortar</b>.</li></ol>
+    <p class="nota">Há ritmos prontos (Calmo, Natural, Rápido, Shorts) e dá para cortar numa sequência nova, deixando a original intacta. Precisa de ffmpeg.</p>
+  </div>
+  <div class="imagens"><figure><img class="painel" src="img/autocut.png" alt="Aba AutoCut com a onda de áudio e os cortes marcados" width="380" height="847" loading="lazy"></figure></div>
+</section>
+
+<section id="barra" class="larga">
+  <h2>Barra de ícones</h2>
+  <p class="resumo">Fica embaixo em todas as abas. Um clique para as tarefas repetidas.</p>
+  <figure class="cheia"><img class="painel" src="img/barra.png" alt="A barra de ícones do Hub" width="380" height="59" loading="lazy"></figure>
+  <div class="grupo"><h3>Criar</h3><ul class="icones"><li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" fill="currentColor"/></svg></span><div><b>Cor sólida</b><p>Escolha a cor: entra no playhead (5 s) na primeira track livre, no tamanho da sequência</p></div></li><li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></span><div><b>Camada de ajuste</b><p>Por cima dos clips selecionados (ou 5 s no playhead), na primeira track livre</p></div></li><li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg></span><div><b>Texto</b><p>Texto novo no playhead (Gráficos › Nova camada › Texto)</p></div></li><li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M5 18l5-5 3 3 3-3 4 4"/></svg></span><div><b>Colar imagem</b><p>Imagem do clipboard (print, navegador) vira PNG na pasta do projeto e entra no playhead</p></div></li><li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M10 8v8M14 8v8"/></svg></span><div><b>Congelar quadro</b><p>O quadro do playhead vira imagem de 2 s na track livre de cima (PNG fica em VE_IMAGENS)</p></div></li></ul></div><div class="grupo"><h3>Mexer nos clips</h3><ul class="icones"><li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg></span><div><b>Aninhar</b><p>Junta os clips selecionados numa sequência aninhada</p></div></li><li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="13" height="13" rx="2" stroke-dasharray="3 3"/><rect x="10" y="10" width="11" height="11" rx="2"/></svg></span><div><b>Desaninhar</b><p>Traz de volta o conteúdo do aninhado selecionado, no mesmo lugar</p></div></li><li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3M14 11v6M11 14h6"/></svg></span><div><b>Duplicar</b><p>Copia os clips selecionados para a track livre de cima, no mesmo tempo</p></div></li><li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 9l-2 3 2 3M16 9l2 3-2 3"/></svg></span><div><b>Encaixar no quadro</b><p>O clip inteiro cabe no quadro (Clip › Video Options › Fit to frame)</p></div></li><li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><rect x="8" y="8" width="8" height="8" rx="1" fill="currentColor" stroke="none"/></svg></span><div><b>Preencher quadro</b><p>O clip cobre o quadro todo, cortando as sobras (Fill frame)</p></div></li><li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M9 7l-6 10h6zM15 7l6 10h-6z"/></svg></span><div><b>Espelhar</b><p>Efeito Inverter horizontalmente nos clips selecionados</p></div></li><li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10H7z"/><path d="M5 5h4v4H5zM15 5h4v4h-4zM5 15h4v4H5zM15 15h4v4h-4z" fill="currentColor"/></svg></span><div><b>Transform</b><p>Efeito Transformar nos clips selecionados (tem desfoque de movimento)</p></div></li></ul></div><div class="grupo"><h3>Copiar estilo</h3><ul class="icones"><li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/><path d="M11 17l6-6M11 12v-.01M17 17v-.01"/></svg></span><div><b>Copiar efeitos</b><p>Guarda efeitos, Movimento, Opacidade e keyframes do clip selecionado</p></div></li><li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M9 3h6v4H9z"/><path d="M9 16l6-6M9 11v-.01M15 16v-.01"/></svg></span><div><b>Colar efeitos</b><p>Cola nos clips selecionados no tempo original</p></div></li><li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M9 3h6v4H9z"/><path d="M8 14h8M10 11.5L8 14l2 2.5M14 11.5L16 14l-2 2.5"/></svg></span><div><b>Colar ajustado ao tamanho</b><p>A animação estica/encolhe para o tamanho de cada clip</p></div></li><li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M9 3h6v4H9z"/><path d="M8 14h7M12 11l3 3-3 3M17 10v8"/></svg></span><div><b>Colar no fim do clip</b><p>A animação fica no fim de cada clip (saídas)</p></div></li></ul></div>
+</section>
+
+<section id="extras" class="larga">
+  <h2>Extras</h2>
+  <ul>
+    <li><b>Janela separada</b> (Mac): o botão no topo abre o Hub como um aplicativo, fora do Premiere.</li>
+    <li><b>Status no Discord</b>: mostra que você está editando. Vem desligado.</li>
+    <li><b>Painel pequeno</b>: com pouca altura, o topo vira uma linha só e, se houver largura, as telas ficam em duas colunas.</li>
+    <li><b>Avisos</b>: o Hub avisa quando o Premiere para de responder e quando sai uma versão nova.</li>
+  </ul>
+</section>
+
+<section id="precisa" class="larga">
+  <h2>O que precisa</h2>
+  <p>O Hub foi feito e testado no macOS. O Windows é experimental.</p>
+  <div class="tabela"><table>
+    <tr><th>Função</th><th>Precisa de</th></tr>
+    <tr><td>Ease nativo, gráfico, Track e marcação no monitor</td><td>Mac com Apple Silicon. Testados apenas no Premiere Pro 27.0.1; uma atualização do Premiere pode quebrá-los.</td></tr>
+    <tr><td>Download</td><td><code>brew install yt-dlp ffmpeg deno</code></td></tr>
+    <tr><td>Batidas e AutoCut</td><td><code>brew install ffmpeg</code></td></tr>
+    <tr><td>Legendas</td><td>ffmpeg e mlx-whisper. <a href="https://github.com/viny-editor/VE_HUB/blob/main/README.pt-BR.md#legendas-tools--legendas">Como instalar</a></td></tr>
+  </table></div>
+</section>
+
+<footer>As telas do painel são do próprio Hub, com dados de exemplo. O gráfico e a marcação no monitor são desenhados pelo plugin, aqui fora do Premiere. <a href="https://github.com/viny-editor/VE_HUB">Código no GitHub</a>.</footer>
+</main>
+</div>
+</div>
+</body>
+</html>
