@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <set>
@@ -18,6 +19,7 @@
 #include <vector>
 #include "es.h"
 #include "keyframes.h"
+#include "overlay.h"
 
 namespace {
 
@@ -46,8 +48,14 @@ Model incoming;
 unsigned revision = 0;
 std::string events;
 CFAbsoluteTime lastContact = 0;
+std::function<void(const std::string&)> nativeAction;   // modo nativo: as ações não voltam ao painel
 
 void push(const std::string& e) {
+    if (nativeAction) {
+        const std::string action = e;
+        dispatch_async(dispatch_get_main_queue(), ^{ if (nativeAction) nativeAction(action); });
+        return;
+    }
     std::lock_guard<std::mutex> lock(gate);
     events += e + "\n";
 }
@@ -133,9 +141,11 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     std::string shownId;
     std::set<int> picked;                 // keyframes escolhidos
     int manual, focus;                    // trecho escolhido no clique; keyframe da última alça puxada
-    bool join, snap, showPresets, presetsInMenu, zoomed, hasCopy;
+    bool join, snap, showPresets, presetsInMenu, zoomed, hasCopy, wideLayout;
     std::array<double, 4> copied;
     double t0, t1, vlo, vhi, slo, shi;
+    bool follow;                          // o tempo acompanha a régua do Effect Controls
+    double f0, f1;
     Grab grab;
     bool boxing, boxAdds;                 // caixa de seleção
     NSPoint boxFrom, boxTo;
@@ -158,7 +168,7 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     if ((self = [super initWithFrame:frame])) {
         manual = focus = editing = -1;
         snap = showPresets = true;
-        join = zoomed = hasCopy = boxing = boxAdds = menuOpen = presetsInMenu = false;
+        join = zoomed = hasCopy = boxing = boxAdds = menuOpen = presetsInMenu = follow = wideLayout = false;
         t1 = vhi = shi = 1;
         [self addTrackingArea:[[NSTrackingArea alloc] initWithRect:NSZeroRect
                                                           options:NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways | NSTrackingInVisibleRect
@@ -269,8 +279,11 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
 }
 
 // ---------- escalas ----------
-- (double)X:(double)t { return 40 + (t - t0) / (t1 - t0) * (self.bounds.size.width - 52); }
-- (double)T:(double)x { return t0 + (x - 40) / (self.bounds.size.width - 52) * (t1 - t0); }
+// seguindo o Premiere, o gráfico fica alinhado aos keyframes: sem margens
+- (double)left { return follow && !zoomed ? 0 : 40; }
+- (double)across { return self.bounds.size.width - (follow && !zoomed ? 0 : 52); }
+- (double)X:(double)t { return [self left] + (t - t0) / (t1 - t0) * [self across]; }
+- (double)T:(double)x { return t0 + (x - [self left]) / [self across] * (t1 - t0); }
 - (double)Y:(double)v { return NSMaxY(valueBox) - (v - vlo) / (vhi - vlo) * valueBox.size.height; }
 - (double)V:(double)y { return vlo + (NSMaxY(valueBox) - y) / valueBox.size.height * (vhi - vlo); }
 - (double)SY:(double)s { return NSMaxY(speedBox) - (s - slo) / (shi - slo) * speedBox.size.height; }
@@ -278,7 +291,10 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
 
 - (void)fit {
     if (grab.key >= 0 || ![self hasCurve]) return;      // a escala não muda enquanto arrasta
-    if (!zoomed) { t0 = data.keys.front().t; t1 = data.keys.back().t; }
+    if (!zoomed) {
+        if (follow && f1 > f0) { t0 = f0; t1 = f1; }
+        else { t0 = data.keys.front().t; t1 = data.keys.back().t; }
+    }
     double a = data.keys[0].v, b = a, c = 0, d = 0;
     const int n = (int)data.keys.size();
     for (int s = 0; s < n - 1; s++) {
@@ -412,6 +428,7 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     for (const char* label : {"Easy ease", "Ease in", "Ease out", "Linear", "Hold", "Join", "Snap", "Fit", "Copy ease", "Paste ease", "Presets"})
         whole += textWidth(label, 10.5) + 15;
     const bool wide = whole <= W - 9;
+    wideLayout = wide;
     if (!wide && compact(pad, true) > W - 12) pad = 8;
     presetsInMenu = !wide && compact(pad, true) > W - 12;
     button("Easy ease", "easy", "Suaviza a chegada e a saída");
@@ -430,7 +447,7 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
         x += 7;
     }
     if (!presetsInMenu) button("Presets", "presets", "Mostra ou esconde as curvas prontas").on = showPresets;
-    if (!wide) button("⋯", "more", "Join, Snap, Fit, copiar e colar a curva");
+    if (!wide || nativeAction) button("⋯", "more", wide ? "Value graph e Speed graph" : "Join, Snap, Fit, copiar e colar a curva");
     if (showPresets && H > 300) {
         x = 6; y += 23;
         const int builtin = (int)(sizeof presets / sizeof *presets);
@@ -452,11 +469,12 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     }
     const double valuesHeight = W < 370 ? 37 : 19;
     valuesTop = H - valuesHeight - 1;
-    const double top = y + 2, bottom = valuesTop - 2, room = bottom - top - 15;
-    ruler = NSMakeRect(0, top, W, 15);
+    const double strip = follow && !zoomed ? 0 : 15;
+    const double top = y + 2, bottom = valuesTop - 2, room = bottom - top - strip;
+    ruler = NSMakeRect(0, top, W, strip);
     const bool value = data.showValue, speed = data.showSpeed && (!value || room >= 150);
-    valueBox = value ? NSMakeRect(0, top + 15, W, std::max(30.0, speed ? room * 0.56 : room)) : NSZeroRect;
-    const double from = value ? NSMaxY(valueBox) + 2 : top + 15;
+    valueBox = value ? NSMakeRect(0, top + strip, W, std::max(30.0, speed ? room * 0.56 : room)) : NSZeroRect;
+    const double from = value ? NSMaxY(valueBox) + 2 : top + strip;
     speedBox = speed ? NSMakeRect(0, from, W, std::max(30.0, bottom - from)) : NSZeroRect;
     [self layoutValues];
 }
@@ -654,14 +672,14 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     }
     // régua com o tempo da timeline
     double frames = 1;
-    const double perFrame = (W - 52) / std::max(1e-6, (t1 - t0) * data.fps);
+    const double perFrame = [self across] / std::max(1e-6, (t1 - t0) * data.fps);
     for (double f : {1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 150.0, 300.0, 600.0, 1800.0, 3600.0}) {
         frames = f;
         if (f * perFrame >= 72) break;
     }
     const double shift = data.offset * data.fps;
     double drawnTo = 0;                                  // os tempos das pontas não se encostam
-    for (double f = std::ceil(([self T:0] * data.fps + shift) / frames) * frames;; f += frames) {
+    for (double f = std::ceil(([self T:0] * data.fps + shift) / frames) * frames; ruler.size.height > 0; f += frames) {
         const double x = [self X:(f - shift) / data.fps];
         if (x > W) break;
         [self line:NSMakePoint(x, NSMaxY(ruler) - 4) to:NSMakePoint(x, NSMaxY(ruler)) color:rgb(0x6a6a6a) width:1];
@@ -671,7 +689,7 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
         [self text:code at:NSMakePoint(left, ruler.origin.y) size:9 color:rgb(kDim)];
         drawnTo = left + cw + 6;
     }
-    if (data.playhead > -1e17) [self box:NSMakeRect([self X:data.playhead] - 4, NSMaxY(ruler) - 7, 8, 7) fill:rgb(0x2f8cf0) radius:2];
+    if (ruler.size.height > 0 && data.playhead > -1e17) [self box:NSMakeRect([self X:data.playhead] - 4, NSMaxY(ruler) - 7, 8, 7) fill:rgb(0x2f8cf0) radius:2];
     [self drawGraph:false];
     [self drawGraph:true];
     if (boxing) {
@@ -922,12 +940,18 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
         menuRows.back().enabled = enabled;
         menuRows.back().local = true;
     };
-    add(join ? "Join  ✓" : "Join", "join", true);
-    add(snap ? "Snap  ✓" : "Snap", "snap", true);
-    add("Fit", "fit", true);
-    add("Copy ease", "copy", true);
-    add("Paste ease", "paste", hasCopy);
-    if (presetsInMenu) add(showPresets ? "Presets  ✓" : "Presets", "presets", true);
+    if (!wideLayout) {
+        add(join ? "Join  ✓" : "Join", "join", true);
+        add(snap ? "Snap  ✓" : "Snap", "snap", true);
+        add("Fit", "fit", true);
+        add("Copy ease", "copy", true);
+        add("Paste ease", "paste", hasCopy);
+        if (presetsInMenu) add(showPresets ? "Presets  ✓" : "Presets", "presets", true);
+    }
+    if (nativeAction) {
+        [self row:data.showValue ? "Value graph  ✓" : "Value graph" action:"show value"];
+        [self row:data.showSpeed ? "Speed graph  ✓" : "Speed graph" action:"show speed"];
+    }
     [self showMenu:p];
 }
 - (void)row:(const std::string&)label action:(const std::string&)action {
@@ -1153,7 +1177,7 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     if (![self hasCurve]) return;
     const double span = data.keys.back().t - data.keys.front().t;
     if (std::fabs(e.scrollingDeltaX) > std::fabs(e.scrollingDeltaY)) {
-        const double move = -e.scrollingDeltaX / (self.bounds.size.width - 52) * (t1 - t0);
+        const double move = -e.scrollingDeltaX / [self across] * (t1 - t0);
         t0 += move;
         t1 += move;
     } else {
@@ -1317,6 +1341,7 @@ ES_API long ovShow(TaggedData* argv, long argc, TaggedData* out) {
     if (argc != 1 || argv[0].type != kTypeString) return kESErrBadArgumentList;
     Model m;
     if (!parse(argv[0].data.string, m)) return kESErrBadArgumentList;
+    if (nativeAction) return retString(out, "nativo");      // o modo nativo já desenha o gráfico
     {
         std::lock_guard<std::mutex> lock(gate);
         incoming = m;
@@ -1354,3 +1379,99 @@ ES_API long ovWhere(TaggedData*, long, TaggedData* out) {
     dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC));
     return retString(out, r);
 }
+
+namespace ovl {
+
+static std::string lastModel;
+
+void native(std::function<void(const std::string&)> action) { nativeAction = action; }
+
+void update(const std::string& model) {
+    if (model == lastModel) return;
+    Model m;
+    if (!parse(model.c_str(), m)) return;
+    lastModel = model;
+    {
+        std::lock_guard<std::mutex> lock(gate);
+        incoming = m;
+        revision++;
+    }
+    view.needsDisplay = YES;
+}
+
+// a próxima update vale mesmo que seja igual (o desenho já mudou por conta própria)
+void forget() { lastModel.clear(); }
+
+void place(NSWindow* owner, NSRect area, bool follow, double t0, double t1) {
+    if (!panel) {
+        panel = [[VEPanel alloc] initWithContentRect:area styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
+                                             backing:NSBackingStoreBuffered defer:NO];
+        panel.releasedWhenClosed = NO;
+        panel.hidesOnDeactivate = NO;
+        panel.hasShadow = NO;
+        panel.acceptsMouseMovedEvents = YES;
+        view = [[VEGraphView alloc] initWithFrame:NSMakeRect(0, 0, area.size.width, area.size.height)];
+        view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        panel.contentView = view;
+        lastModel.clear();
+    }
+    bool redraw = view->follow != follow || view->f0 != t0 || view->f1 != t1;
+    view->follow = follow;
+    view->f0 = t0;
+    view->f1 = t1;
+    [view adopt];
+    if (!NSEqualRects(panel.frame, area)) { [panel setFrame:area display:NO]; redraw = true; }
+    if (panel.parentWindow != owner) {
+        [panel.parentWindow removeChildWindow:panel];
+        [owner addChildWindow:panel ordered:NSWindowAbove];
+        redraw = true;
+    }
+    if (redraw) view.needsDisplay = YES;
+}
+
+void hide() {
+    if (!panel) return;
+    [view reset];
+    [panel.parentWindow removeChildWindow:panel];
+    [panel orderOut:nil];
+}
+
+std::set<int> picked() { return view ? view->picked : std::set<int>(); }
+
+void pick(const std::set<int>& keys) {
+    if (!view) return;
+    view->picked = keys;
+    view->manual = view->focus = -1;
+    view.needsDisplay = YES;
+}
+
+std::string status() {
+    if (!panel || !panel.parentWindow) return "grafico escondido";
+    char s[300];
+    snprintf(s, sizeof s, "grafico %.0f,%.0f %.0fx%.0f janela=%ld keys=%zu escolhidos=%zu segue=%d t=%.4f..%.4f digitando=%d", panel.frame.origin.x,
+             panel.frame.origin.y, panel.frame.size.width, panel.frame.size.height, static_cast<long>(panel.windowNumber),
+             view->data.keys.size(), view->picked.size(), view->follow && !view->zoomed, view->t0, view->t1, view->editing);
+    const Model& m = view->data;
+    std::ostringstream out;
+    out << s << " aba=" << m.active;
+    for (const std::string& name : m.names) out << " [" << name << "]";
+    out << " unidade=" << m.unit;
+    for (const Knot& k : m.keys) out << " (" << k.v << ' ' << k.mode << " e=" << k.iv << '/' << k.ii << " s=" << k.ov << '/' << k.oi << ')';
+    return out.str();
+}
+
+// para os testes: clica um botão do gráfico pelo nome da ação ("easy", "linear", "tab 1"...)
+bool press(const std::string& action) {
+    if (!view) return false;
+    for (const Item& it : view->items)
+        if (it.action == action && it.enabled) {
+            const NSPoint p = [view convertPoint:NSMakePoint(NSMidX(it.rect), NSMidY(it.rect)) toView:nil];
+            NSEvent* e = [NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:p modifierFlags:0 timestamp:0
+                                        windowNumber:panel.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
+            [view mouseDown:e];
+            return true;
+        }
+    return false;
+}
+
+}  // namespace ovl

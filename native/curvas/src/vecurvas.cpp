@@ -7,9 +7,9 @@
 #include "symbols.h"
 #include "writer.h"
 
-#define VE_VERSION "1.1"
+#define VE_VERSION "1.2"
 
-static char kSignatures[] = "ping,symbol_s,check,arm_s,result,begin_s,stage_s,staged,commit,cancel,inspect_s,inspected,ovShow_s,ovPoll,ovHide,ovWhere,mkShow_s,mkPoll,mkHide,mkWhere";
+static char kSignatures[] = "ping,symbol_s,check,arm_s,result,begin_s,stage_s,staged,commit,cancel,inspect_s,inspected,ovShow_s,ovPoll,ovHide,ovWhere,mkShow_s,mkPoll,mkHide,mkWhere,natStart,natStop,natGraph_s,natPick_s,natAct_s,natParams,natStatus,natPress_s,natEase_s,natForce_s";
 
 ES_API long ESGetVersion() { return 1; }
 ES_API char* ESInitialize(const TaggedData*, long) { return kSignatures; }

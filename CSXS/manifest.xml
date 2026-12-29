@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="7.0" ExtensionBundleId="com.vinyedits.vehub" ExtensionBundleVersion="1.26.0" ExtensionBundleName="Viny Edits Hub"
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.vinyedits.vehub" ExtensionBundleVersion="1.27.0" ExtensionBundleName="Viny Edits Hub"
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
-    <Extension Id="com.vinyedits.vehub.panel" Version="1.26.0" />
+    <Extension Id="com.vinyedits.vehub.panel" Version="1.27.0" />
+    <Extension Id="com.vinyedits.vehub.service" Version="1.27.0" />
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList>
@@ -36,6 +37,31 @@
           <Geometry>
             <Size><Height>640</Height><Width>380</Width></Size>
             <MinSize><Height>260</Height><Width>260</Width></MinSize>
+          </Geometry>
+        </UI>
+      </DispatchInfo>
+    </Extension>
+    <!-- Serviço invisível: liga o gráfico nativo do Effect Controls quando o Premiere abre (Mac) -->
+    <Extension Id="com.vinyedits.vehub.service">
+      <DispatchInfo>
+        <Resources>
+          <MainPath>./client/service.html</MainPath>
+          <CEFCommandLine>
+            <Parameter>--enable-nodejs</Parameter>
+            <Parameter>--mixed-context</Parameter>
+          </CEFCommandLine>
+        </Resources>
+        <Lifecycle>
+          <AutoVisible>false</AutoVisible>
+          <StartOn>
+            <Event>com.adobe.csxs.events.ApplicationActivate</Event>
+            <Event>applicationActivate</Event>
+          </StartOn>
+        </Lifecycle>
+        <UI>
+          <Type>Custom</Type>
+          <Geometry>
+            <Size><Height>1</Height><Width>1</Width></Size>
           </Geometry>
         </UI>
       </DispatchInfo>

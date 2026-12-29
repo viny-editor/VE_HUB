@@ -8,7 +8,7 @@
   'use strict';
   var DEMO = VE.DEMO, path = VE.node.path;
   var ui, r, prefs, PREFS_FILE, MEM_FILE, busy = false, info = null, drag = null, sel = 0;
-  var LIB = 'VECurvas_28.bundle', native = null;   // null: ainda não testou; depois, a promessa do teste
+  var LIB = 'VECurvas_29.bundle', native = null;   // null: ainda não testou; depois, a promessa do teste
 
   var PAD = 0.24;   // folga acima e abaixo para curvas que passam do ponto
   var YMIN = -PAD * 1.8, YMAX = 1 + PAD * 1.8;
@@ -450,8 +450,58 @@
   }
 
   // ---------- gráfico sobre o Effect Controls ----------
-  // A janela é desenhada pela biblioteca (overlay.mm); aqui ficam os dados e a gravação.
-  var graph = { on: false, timer: 0, prop: 0, model: null, last: 0, note: '', noteUntil: 0 };
+  // Modo direto: a biblioteca lê, desenha e grava sozinha (native.mm), e o painel só abre e fecha.
+  // Numa versão do Premiere que ela não reconheça, vale o modo antigo: os dados e a gravação
+  // ficam aqui e a biblioteca só desenha (overlay.mm).
+  var graph = { on: false, direct: false, timer: 0, prop: 0, model: null, last: 0, note: '', noteUntil: 0 };
+
+  function graphDirect(cmd, arg) { return VE.call('vk_curves', libFile(), cmd, arg || ''); }
+  // o gráfico também abre e fecha pelo botão dele e pelo × : o texto daqui acompanha
+  async function graphSync() {
+    if (!graph.direct || !r('graph').offsetParent) return;
+    var res = await graphDirect('graph');
+    if (res.ok && (res.r === '1') !== graph.on) { graph.on = res.r === '1'; graphButton(); }
+  }
+  // falso quando o modo direto não serve nesta versão do Premiere
+  async function graphToggleDirect() {
+    var started = await graphDirect('start');
+    if (!started.ok || started.r !== 'ok') return false;
+    var now = await graphDirect('graph');
+    if (!now.ok || (now.r !== '0' && now.r !== '1')) return false;
+    var want = now.r === '1' ? '0' : '1';
+    var set = await graphDirect('graph', want);
+    var state = await graphDirect('status');
+    if (want === '1' && state.ok && /falha=[^|]*(diferente do esperado|suportada)/.test(state.r)) {
+      await graphDirect('stop');
+      return false;
+    }
+    graph.direct = true;
+    graph.on = set.ok && set.r === '1';
+    graphButton();
+    status(graph.on ? 'Gráfico ligado. O botão ao lado do funil do Effect Controls também abre e fecha.' : 'Gráfico fechado.', 'ok');
+    return true;
+  }
+  // curvas salvas pelo gráfico (ou opções trocadas nele) aparecem aqui sem reabrir o painel
+  // (statSync e não watchFile: a janela separada não tem watchFile)
+  function watchPrefs() {
+    if (DEMO) return;
+    var seen = 0;
+    setInterval(function () {
+      if (!r('graph').offsetParent) return;
+      var at, changed = false;
+      try { at = +VE.node.fs.statSync(PREFS_FILE).mtimeMs; } catch (e) { return; }
+      if (at === seen) return;
+      seen = at;
+      var disk = VE.loadJSON(PREFS_FILE, null);
+      if (!disk) return;
+      ['saved', 'preset', 'graphValue', 'graphSpeed'].forEach(function (k) {
+        if (disk[k] === undefined || JSON.stringify(disk[k]) === JSON.stringify(prefs[k])) return;
+        prefs[k] = disk[k];
+        changed = true;
+      });
+      if (changed) { chips(); draw(); graphShown(); }
+    }, 1000);
+  }
 
   function graphCmd(cmd, arg) { return VE.call('vk_overlay', libFile(), cmd, arg || ''); }
   function graphButton() { r('graph').textContent = graph.on ? 'Fechar o gráfico' : 'Gráfico no Effect Controls'; }
@@ -635,8 +685,10 @@
   }
 
   async function graphToggle() {
-    if (graph.on) return graphOff();
+    if (graph.on && !graph.direct) return graphOff();
     if (!(await hasNative())) return status('O gráfico só funciona no Premiere para Mac.', 'err');
+    if (await graphToggleDirect()) return;
+    graph.direct = false;
     graph.on = true;
     graph.last = 0;
     graphButton();
@@ -700,8 +752,19 @@
       r('graph').disabled = true;
       VE.onSlow(function (slow) { if (!answered) r('graph').textContent = slow ? 'Gráfico: esperando o Premiere responder' : 'Gráfico no Effect Controls'; });
     }
-    hasNative().then(function (yes) { answered = true; r('graph').disabled = false; graphButton(); r('graphrow').hidden = r('graphs').hidden = !yes; });
-    window.addEventListener('beforeunload', function () { if (graph.on) graphOff(); });
+    hasNative().then(async function (yes) {
+      answered = true;
+      r('graph').disabled = false;
+      graphButton();
+      r('graphrow').hidden = r('graphs').hidden = !yes;
+      if (!yes) return;
+      var started = await graphDirect('start');          // o serviço já liga na abertura; aqui é só garantia
+      if (!started.ok || started.r !== 'ok') return;
+      graph.direct = true;
+      setInterval(graphSync, 1000);
+    });
+    window.addEventListener('beforeunload', function () { if (graph.on && !graph.direct) graphOff(); });
+    watchPrefs();
     draw();
   }
 

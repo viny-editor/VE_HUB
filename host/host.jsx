@@ -1225,6 +1225,18 @@ function vk_overlay(file, cmd, arg) {
     return vb_json({ ok: true, r: r });
   } catch (e) { return vb_json({ ok: false, error: String(e) }); }
 }
+// gráfico no modo direto: cmd = start | stop | graph ("1" abre, "0" fecha, "" só diz) | status
+function vk_curves(file, cmd, arg) {
+  try {
+    var lib = vk_lib(file);
+    var r;
+    if (cmd === "start") r = lib.natStart();
+    else if (cmd === "stop") r = lib.natStop();
+    else if (cmd === "graph") r = lib.natGraph(arg);
+    else r = lib.natStatus();
+    return vb_json({ ok: true, r: r });
+  } catch (e) { return vb_json({ ok: false, error: String(e) }); }
+}
 // marcação do tracker sobre o Program Monitor: cmd = show | poll | hide | where
 function vk_monitor(file, cmd, arg) {
   try {

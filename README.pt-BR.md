@@ -16,7 +16,7 @@ Hub de ferramentas para o Adobe Premiere Pro (macOS). Um painel só, com abas, n
 | **Barra de ícones** (fixa embaixo, em todas as abas) | Ferramentas rápidas: camada de ajuste (por cima da seleção), texto, colar imagem do clipboard (o PNG fica em `VE_IMAGENS` na pasta do projeto), congelar quadro, aninhar, desaninhar, duplicar na track de cima, encaixar no quadro, espelhar, Transform, e copiar/colar estilo (no tempo original, ajustado ao clip ou no fim). |
 | **WATCH** | Liga uma pasta do Finder ao projeto, vigia as subpastas marcadas e importa o que chegar para bins com o mesmo nome. |
 | **TOOLS** | Marcar as batidas no próprio clip da música, bounce (entrada/saída), texto animado e contador de números como modelos `.mogrt` editáveis em Properties (pasta `mogrt/`, gerados por `helper/criar-mogrt.jsx` + `helper/ajustar-mogrt.py`). |
-| **CURVAS** | Editor de curva livre em Valor ou Velocidade (pontos, alças e curvas salvas, mais os prontos) aplicado entre os keyframes dos clips selecionados. No Mac com Apple Silicon grava o ease nativo nos keyframes (⌘Z desfaz) e mostra o gráfico sobre o Effect Controls, para arrastar as alças ali. **Tirar curva** deixa só os seus keyframes, com movimento linear. |
+| **CURVAS** | Editor de curva livre em Valor ou Velocidade (pontos, alças e curvas salvas, mais os prontos) aplicado entre os keyframes dos clips selecionados. No Mac com Apple Silicon grava o ease nativo nos keyframes (⌘Z desfaz) e mostra o gráfico em cima dos keyframes do Effect Controls, acompanhando seleção, zoom e rolagem, para arrastar as alças ali. Um botão ao lado do funil, embaixo do Effect Controls, abre sem precisar do Hub. F9 / Shift+F9 / ⌘⇧F9 suavizam os keyframes escolhidos (chegada, saída), e o botão direito tem curvas prontas e salvas (com o mod Better Premiere instalado, o F9 fica com ele). Esse gráfico direto, o botão, o F9 e o menu precisam do Premiere 27.0; nas outras versões fica o gráfico anterior. **Tirar curva** deixa só os seus keyframes, com movimento linear. |
 | **PARENT** | Um clipe (filho) segue Posição, Escala e Rotação de outro (pai), num segundo efeito Motion calculado. Com o Hub aberto, o que mudar no pai ou no filho recalcula sozinho. |
 | **TRACK** | Rastreia pontos ou uma área de um vídeo (Mac com Apple Silicon e `ffmpeg`). Outros clipes passam a seguir o ponto, dá para criar um null ou estabilizar o próprio vídeo (Travar / Suavizar), e dá para marcar direto no Program Monitor. |
 | **AUTOCUT** | Tira os silêncios do clip de voz selecionado: ANALISAR mostra numa barra o que sai, CORTAR corta e junta (ou deixa o buraco). Volume do silêncio, duração mínima e folga ajustáveis. Precisa do ffmpeg. |
@@ -153,7 +153,7 @@ Em um Mac com Apple Silicon, com as ferramentas de linha de comando do Xcode (e 
 ./native/tracker/build.sh
 ```
 
-Os dois rodam os testes e copiam o resultado para `bin/`. O gráfico e a marcação no monitor têm testes próprios (`native/curvas/test/overlay.sh` e `monitor.sh`). O Premiere não recarrega uma biblioteca com o mesmo nome: a cada mudança, troque o número em `native/curvas/build.sh` e em `LIB` (`client/tabs/curves/curves.js`).
+Os dois rodam os testes e copiam o resultado para `bin/`. O gráfico e a marcação no monitor têm testes próprios (`native/curvas/test/overlay.sh` e `monitor.sh`). O Premiere não recarrega uma biblioteca com o mesmo nome: a cada mudança, troque o número em `native/curvas/build.sh`, em `LIB` (`client/tabs/curves/curves.js`) e em `client/service.js`.
 
 ## Gerar o .zxp
 
@@ -183,6 +183,12 @@ python3 -m venv "$HOME/Library/Application Support/VE_HUB/whisper"
 Para usar um `mlx-whisper` que já existe, grave `{"python": "/caminho/do/venv/bin/python"}` em `~/Library/Application Support/VE_HUB/captions.json`.
 
 AUTOCUT: corta só as tracks selecionadas ou todas; **DESFAZER AUTOCUT** volta o último corte usando o desfazer do Premiere (só enquanto o painel estiver aberto). Faixas de legenda não são cortadas.
+
+Novidades da 1.27:
+- Gráfico da **CURVAS** no Mac refeito para trabalhar direto com o Premiere: fica em cima dos keyframes do Effect Controls e acompanha seleção, zoom e rolagem.
+- Um botão ao lado do funil, embaixo do Effect Controls, abre sem precisar do Hub. Fica pronto assim que o Premiere abre.
+- F9 / Shift+F9 / ⌘⇧F9 suavizam os keyframes escolhidos, e o botão direito tem curvas prontas e salvas.
+- Só em Mac com Apple Silicon e Premiere 27.0 (testado no 27.0.1). Outras versões do Premiere continuam com o gráfico anterior. No Windows nada muda.
 
 Novidades da 1.26:
 - **CURVAS** no Mac: ease nativo com ⌘Z e gráfico sobre o Effect Controls (value e speed, cada um liga e desliga).

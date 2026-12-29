@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <functional>
 #include <map>
 #include <memory>
 #include <sstream>
@@ -108,26 +109,52 @@ inline std::string locate() {
 
 using ease::typeName;
 
-// Acha, na tabela virtual do objeto, a função cujo nome contém `part`. Não passa do fim da tabela.
-inline void* method(void* object, const char* part) {
-    static std::map<std::pair<void*, std::string>, void*> cache;
-    void** table = *reinterpret_cast<void***>(object);
-    const std::pair<void*, std::string> id{table, part};
-    if (cache.count(id)) return cache[id];
-    MainImage img = mainImage();
-    uintptr_t start = reinterpret_cast<uintptr_t>(table), end = start + 200 * sizeof(void*);
-    std::vector<uintptr_t> found;
+// As funções de uma tabela virtual, na ordem dela, cada uma com os seus nomes. A tabela de
+// símbolos é grande: cada tabela virtual é resolvida uma vez só, para todos os métodos de uma vez.
+using Methods = std::vector<std::pair<uintptr_t, std::vector<const char*>>>;
+inline Methods methodsOf(void** table) {
+    const MainImage img = mainImage();
+    const uintptr_t start = reinterpret_cast<uintptr_t>(table);
+    uintptr_t end = start + 200 * sizeof(void*);        // não passa do fim da tabela
     for (uint32_t i = 0; i < img.count; i++) {
         const nlist_64& n = img.syms[i];
         if ((n.n_type & N_STAB) || (n.n_type & N_TYPE) != N_SECT) continue;
-        uintptr_t a = img.slide + n.n_value;
+        const uintptr_t a = img.slide + n.n_value;
         if (a > start && a < end) end = a;
-        const char* name = img.strings + n.n_un.n_strx;
-        if (strstr(name, part) && !strchr(name, '.')) found.push_back(a);
     }
-    std::sort(found.begin(), found.end());
-    for (void** p = table; reinterpret_cast<uintptr_t>(p) < end; p++)
-        if (std::binary_search(found.begin(), found.end(), reinterpret_cast<uintptr_t>(*p))) return cache[id] = *p;
+    Methods methods;
+    std::map<uintptr_t, std::vector<const char*>> names;
+    for (void** p = table; reinterpret_cast<uintptr_t>(p) < end; p++) names[reinterpret_cast<uintptr_t>(*p)];
+    if (names.empty()) return methods;
+    const uintptr_t low = names.begin()->first, high = names.rbegin()->first;
+    for (uint32_t i = 0; i < img.count; i++) {
+        const nlist_64& n = img.syms[i];
+        if ((n.n_type & N_STAB) || (n.n_type & N_TYPE) != N_SECT) continue;
+        const uintptr_t a = img.slide + n.n_value;
+        if (a < low || a > high) continue;
+        const auto it = names.find(a);
+        if (it == names.end()) continue;
+        const char* name = img.strings + n.n_un.n_strx;
+        if (!strchr(name, '.')) it->second.push_back(name);
+    }
+    for (void** p = table; reinterpret_cast<uintptr_t>(p) < end; p++) {
+        const uintptr_t a = reinterpret_cast<uintptr_t>(*p);
+        methods.push_back({a, names[a]});
+    }
+    return methods;
+}
+
+// Acha, na tabela virtual do objeto, a função cujo nome contém `part`.
+inline void* method(void* object, const char* part) {
+    static std::map<std::pair<void*, std::string>, void*> cache;
+    static std::map<void**, Methods> tables;
+    void** table = *reinterpret_cast<void***>(object);
+    const std::pair<void*, std::string> id{table, part};
+    if (cache.count(id)) return cache[id];
+    if (!tables.count(table)) tables[table] = methodsOf(table);
+    for (const auto& m : tables[table])
+        for (const char* name : m.second)
+            if (strstr(name, part)) return cache[id] = reinterpret_cast<void*>(m.first);
     return nullptr;
 }
 
@@ -218,9 +245,12 @@ inline Kind kindOf(const void* key) {
     return Kind::none;
 }
 
+// De onde vêm os keyframes: do objeto do script ou direto do parâmetro (gráfico nativo).
+using Source = std::function<Key(int64_t)>;
+
 // Cópia do keyframe em `t`: o original nunca é alterado fora de uma ação.
-inline std::string fetch(void* live, int64_t t, Key& out, Kind& kind) {
-    Key k = ease::getKeyframe(live, ease::TickTime{t});
+inline std::string fetch(const Source& source, int64_t t, Key& out, Kind& kind) {
+    Key k = source(t);
     char at[40];
     snprintf(at, sizeof at, " em %lld", (long long)t);
     if (!k) return std::string("sem keyframe") + at;
@@ -294,11 +324,8 @@ inline double pathRatio(const void* a, const void* b) {
     return length / chord;
 }
 
-inline std::string run(void* script) {
+inline std::string run(const Ref* param, const Source& source) {
     if (!compound) return "begin() nao foi chamado";
-    void* live = __cxxabiv1::__dynamic_cast(script, api.scriptType, api.liveType, -1);
-    if (!live) return "o objeto do script nao e um parametro de clipe";
-    const Ref* param = reinterpret_cast<const Ref*>(static_cast<const uint8_t*>(live) + 0x118);
     if (!*param || !strstr(typeName(param->ptr), "ComponentParam")) return "parametro nao reconhecido";
     Ref editor;
     api.toEditor(&editor, param);
@@ -325,8 +352,8 @@ inline std::string run(void* script) {
         if (op.kind != 'S') continue;
         Key a, b;
         Kind ka = Kind::none, kb = Kind::none;
-        std::string error = fetch(live, op.t, a, ka);
-        if (error.empty()) error = fetch(live, op.from, b, kb);
+        std::string error = fetch(source, op.t, a, ka);
+        if (error.empty()) error = fetch(source, op.from, b, kb);
         if (!error.empty()) return error;
         if (ka != Kind::point || kb != Kind::point) return "S so vale para Posicao";
         outScale[op.t] = inScale[op.from] = pathRatio(a.get(), b.get());
@@ -343,7 +370,7 @@ inline std::string run(void* script) {
         if (op.kind != 'A') continue;
         Key key;
         Kind kind = Kind::none;
-        std::string error = fetch(live, op.from, key, kind);
+        std::string error = fetch(source, op.from, key, kind);
         if (!error.empty()) return error;
         *reinterpret_cast<int64_t*>(static_cast<uint8_t*>(key.get()) + 0x08) = op.t;
         patch(key.get(), op, kind, param);
@@ -356,7 +383,7 @@ inline std::string run(void* script) {
         if (op.kind != 'U' && op.kind != 'L' && op.kind != 'H') continue;
         Key key;
         Kind kind = Kind::none;
-        std::string error = fetch(live, op.t, key, kind);
+        std::string error = fetch(source, op.t, key, kind);
         if (!error.empty()) return error;
         patch(key.get(), op, kind, param);
         Ref action = update(editor.ptr, key, false);
@@ -365,6 +392,15 @@ inline std::string run(void* script) {
         count++;
     }
     return "ok";
+}
+
+inline Source fromScript(void* live) {
+    return [live](int64_t t) { return ease::getKeyframe(live, ease::TickTime{t}); };
+}
+inline std::string run(void* script) {
+    void* live = __cxxabiv1::__dynamic_cast(script, api.scriptType, api.liveType, -1);
+    if (!live) return "o objeto do script nao e um parametro de clipe";
+    return run(reinterpret_cast<const Ref*>(static_cast<const uint8_t*>(live) + 0x118), fromScript(live));
 }
 
 // ---------- leitura dos keyframes para o gráfico ----------
@@ -379,7 +415,7 @@ inline std::string describe(void* script) {
     std::vector<Key> keys(inspectTicks.size());
     Kind kind = Kind::none;
     for (size_t i = 0; i < keys.size(); i++) {
-        std::string error = fetch(live, inspectTicks[i], keys[i], kind);
+        std::string error = fetch(fromScript(live), inspectTicks[i], keys[i], kind);
         if (!error.empty()) return error;
     }
     std::string out = kind == Kind::point ? "point" : "scalar";
