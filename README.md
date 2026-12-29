@@ -4,7 +4,7 @@
 
 A tool hub for Adobe Premiere Pro, on macOS and Windows (experimental). One panel, with tabs, in the Viny Edits retro look. The panel's interface is in Portuguese (Brazil); this page shows the button names as they appear on screen.
 
-<a href="https://github.com/viny-editor/VE_HUB/releases/download/v1.26.0/VE_HUB-1.26.0.zxp"><img src="docs/img/download-mac.svg" alt="Download for macOS" width="260"></a> <a href="https://github.com/viny-editor/VE_HUB/releases/download/v1.26.0/VE_HUB-1.26.0.zxp"><img src="docs/img/download-windows.svg" alt="Download for Windows (experimental)" width="260"></a> <a href="https://viny-editor.github.io/VE_HUB/"><img src="docs/img/guide.svg" alt="Visual guide: what each function does" width="260"></a>
+<a href="https://github.com/viny-editor/VE_HUB/releases/download/v1.27.0/VE_HUB-1.27.0.zxp"><img src="docs/img/download-mac.svg" alt="Download for macOS" width="260"></a> <a href="https://github.com/viny-editor/VE_HUB/releases/download/v1.27.0/VE_HUB-1.27.0.zxp"><img src="docs/img/download-windows.svg" alt="Download for Windows (experimental)" width="260"></a> <a href="https://viny-editor.github.io/VE_HUB/"><img src="docs/img/guide.svg" alt="Visual guide: what each function does" width="260"></a>
 
 Both download buttons give you the same file: one `.zxp` for both systems. The visual guide is also [in Portuguese](https://viny-editor.github.io/VE_HUB/pt-br.html).
 
@@ -72,7 +72,7 @@ Both download buttons give you the same file: one `.zxp` for both systems. The v
 
 ## Install
 
-**Option A: ZXP (Mac and Windows).** [Download `VE_HUB-1.26.0.zxp`](https://github.com/viny-editor/VE_HUB/releases/download/v1.26.0/VE_HUB-1.26.0.zxp), drag it into [ZXP Installer](https://aescripts.com/learn/zxp-installer/) and restart Premiere. The panel is in **Window › Extensions › Viny Edits Hub**.
+**Option A: ZXP (Mac and Windows).** [Download `VE_HUB-1.27.0.zxp`](https://github.com/viny-editor/VE_HUB/releases/download/v1.27.0/VE_HUB-1.27.0.zxp), drag it into [ZXP Installer](https://aescripts.com/learn/zxp-installer/) and restart Premiere. The panel is in **Window › Extensions › Viny Edits Hub**.
 
 **Option B: development (Mac).** Run `git clone https://github.com/viny-editor/VE_HUB.git` and then, inside the folder (if you download the ZIP from GitHub instead, remove the quarantine from the programs in `bin/` with `xattr -dr com.apple.quarantine .`):
 
