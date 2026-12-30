@@ -324,9 +324,9 @@
   function init(u) {
     ui = u; r = u.r;
     PREFS_FILE = DEMO ? '' : path.join(VE.dataDir('VE_HUB'), 'tools.json');
-    prefs = Object.assign({ sec: 'beat', every: 1, btype: 'pop', edge: 'in', bdur: 0.6, style: 'rise', text: 'SEU TEXTO AQUI',
+    prefs = Object.assign({ sec: 'beat', every: 1, btype: 'pop', edge: 'in', bdur: 0.6, style: 'rise', text: VE.t('SEU TEXTO AQUI'),
       from: '0', to: '1000', prefix: '$', suffix: '', decimals: '0', sep: ',', font: 'Inter', color: '#ffffff',
-      size: 0.11, pos: 0.5, dur: 3, stroke: true, shadow: true, lang: 'auto', stext: '2,5 METROS', sfont: 'Bangers', sdur: 5, cwords: 4, upper: false, plain: false, caps: false }, DEMO ? {} : VE.loadJSON(PREFS_FILE, {}));
+      size: 0.11, pos: 0.5, dur: 3, stroke: true, shadow: true, lang: 'auto', stext: VE.t('2,5 METROS'), sfont: 'Bangers', sdur: 5, cwords: 4, upper: false, plain: false, caps: false }, DEMO ? {} : VE.loadJSON(PREFS_FILE, {}));
 
     if (FONTS.indexOf(prefs.font) < 0) prefs.font = FONTS[0];
     if (prefs.color === '#ff3d4f') prefs.color = '#b3342a';

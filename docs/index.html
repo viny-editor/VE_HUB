@@ -71,7 +71,7 @@ footer { color: var(--muted); font-size: 13px; padding-top: 24px; }
   <div>
     <div class="marca"><i></i>Viny Edits Hub <a href="pt-br.html" hreflang="pt-BR" lang="pt-BR">Português</a></div>
     <h1>What each function does</h1>
-    <p>One tabbed panel inside Premiere Pro, built on the Mac for everyday editing: shortcuts, assets, animation, tracking and cuts. The panel's interface is in Portuguese (Brazil), so the screenshots show it that way and button names are written as they appear on screen.</p>
+    <p>One tabbed panel inside Premiere Pro, built on the Mac for everyday editing: shortcuts, assets, animation, tracking and cuts. The panel is in Portuguese (Brazil) or English: switch with <b>PT | EN</b> at the top. The screenshots and button names here are the Portuguese ones.</p>
   </div>
   <div><a class="baixar" href="https://github.com/viny-editor/VE_HUB/releases/download/v1.27.0/VE_HUB-1.27.0.zxp">⬇ Download the installer (.zxp)</a><small>Version 1.27.0, 1.3 MB. One file for macOS and Windows (experimental).</small></div>
 </header>
@@ -142,7 +142,7 @@ footer { color: var(--muted); font-size: 13px; padding-top: 24px; }
     <h2>Curves</h2>
     <p class="resumo">Changes how the animation speeds up and slows down between keyframes. The tab is called <b>Curvas</b>.</p>
     <ol><li>Select a clip with two or more keyframes.</li><li>Draw the curve, in Value or Speed, or pick a preset: Suave (smooth), Ease in, Quicar (bounce), Elástico (elastic) and others.</li><li>Click <b>Aplicar curva</b> (apply curve). <b>Tirar curva</b> (remove curve) leaves only your keyframes, with linear motion.</li><li>On Mac, <b>Gráfico no Effect Controls</b> opens the graph on top of the Premiere panel, so you can drag the handles there. In Premiere 27.0 it follows the selection, zoom and scroll of Effect Controls, also opens with the button next to the funnel, and F9 or the right-click menu ease the selected keyframes.</li></ol>
-    <p class="nota">On Apple Silicon Macs the curve becomes the keyframes' native ease, and ⌘Z undoes it. Otherwise the Hub writes the animation frame by frame.</p>
+    <p class="nota">On Apple Silicon Macs and on Windows, in Premiere 27, the curve becomes the keyframes' native ease, and ⌘Z or Ctrl+Z undoes it. Otherwise the Hub writes the animation frame by frame.</p>
   </div>
   <div class="imagens"><figure><img class="painel" src="img/curvas.png" alt="Curves tab with the curve editor" width="380" height="921" loading="lazy"><figcaption>Editor in the panel</figcaption></figure><figure><img class="painel" src="img/grafico.png" alt="Value and speed graph with handles" width="404" height="437" loading="lazy"><figcaption>The graph that opens over Effect Controls</figcaption></figure></div>
 </section>
@@ -215,10 +215,11 @@ footer { color: var(--muted); font-size: 13px; padding-top: 24px; }
 
 <section id="precisa" class="larga">
   <h2>Requirements</h2>
-  <p>The Hub was built and tested on macOS. Windows is experimental and has never been tested on a PC: see the <a href="https://github.com/viny-editor/VE_HUB#windows-experimental-not-tested-on-a-pc-yet">Windows setup</a>. The commands below are for Mac.</p>
+  <p>The Hub was built and tested on macOS. Windows is experimental: Curves and the language switch were tested on a PC, the rest not yet. See the <a href="https://github.com/viny-editor/VE_HUB#windows-experimental">Windows setup</a>. The commands below are for Mac.</p>
   <div class="tabela"><table>
     <tr><th>Function</th><th>Needs</th></tr>
-    <tr><td>Native ease, graph, Track and monitor marking</td><td>A Mac with Apple Silicon. Only tested on Premiere Pro 27.0.1; a Premiere update can break them.</td></tr>
+    <tr><td>Native ease and graph</td><td>A Mac with Apple Silicon, or Windows (64-bit). Only tested on Premiere Pro 27.0.1; a Premiere update can break them.</td></tr>
+    <tr><td>Track and monitor marking</td><td>A Mac with Apple Silicon. Only tested on Premiere Pro 27.0.1; a Premiere update can break them.</td></tr>
     <tr><td>Download</td><td><code>brew install yt-dlp ffmpeg deno</code></td></tr>
     <tr><td>Batidas (beats) and AutoCut</td><td><code>brew install ffmpeg</code></td></tr>
     <tr><td>Legendas (captions)</td><td>ffmpeg and mlx-whisper. <a href="https://github.com/viny-editor/VE_HUB#captions-tools--legendas">How to install</a></td></tr>

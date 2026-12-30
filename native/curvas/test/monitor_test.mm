@@ -213,6 +213,19 @@ int main() {
         load("s 1920 1080\np p\ng 999\nf 0 1\nm 0.5 0.5\nk 2\nq Rastreados 130 de 150 quadros. Perdeu o alvo para tras no quadro 20. Voltei ao ultimo quadro bom: ajuste a marca e clique em Tras.\n");
         picture("build/monitor_aviso.png");
         check(NSMinX(button("u follow")->rect) >= NSMinX(g->bar) && NSMaxX(button("u smooth")->rect) <= NSMaxX(g->bar), "monitor estreito: a segunda linha cabe");
+
+        // ---------- idioma ----------
+        lang::file() = [NSTemporaryDirectory() stringByAppendingPathComponent:@"ve_hub_idioma.json"];
+        auto choose = [&](NSString* json) { [json writeToFile:lang::file() atomically:YES encoding:NSUTF8StringEncoding error:nil]; return lang::refresh(); };
+        load("s 1920 1080\np p\ng 999\nf 0 0\n");
+        [g setFrame:NSMakeRect(0, 0, 679, 386)];
+        [win setContentSize:NSMakeSize(679, 386)];
+        check(button("t b")->label == "◀ Trás", "marcação começa em português");
+        check(choose(@"{\"lang\": \"en\"}") && button("t b")->label == "◀ Backward" && button("clear")->label == "Clear", "marcação em inglês");
+        check([g status].rfind("Click what", 0) == 0, "aviso em inglês");
+        picture("build/monitor_en.png");
+        check(choose(@"{\"lang\": \"pt\"}") && button("clear")->label == "Limpar", "marcação volta para português");
+        [NSFileManager.defaultManager removeItemAtPath:lang::file() error:nil];
     }
     printf("%d falha(s)\n", failures);
     return failures ? 1 : 0;

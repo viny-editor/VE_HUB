@@ -1198,8 +1198,8 @@ function vk_info() {
   } catch (e) { return vb_json({ ok: false, error: String(e) }); }
 }
 
-// ---------- curva nativa (só Mac) ----------
-// A biblioteca (bin/VECurvas_*.bundle) grava o ease bezier dos keyframes e tudo vira um único desfazer.
+// ---------- curva nativa ----------
+// A biblioteca (bin/VECurvas_*.bundle no Mac, .dll no Windows) grava o ease bezier dos keyframes e tudo vira um único desfazer.
 function vk_lib(file) {
   if (!$.veCurvasLib || $.veCurvasFile !== file) {
     $.veCurvasLib = new ExternalObject("lib:" + file);
@@ -1213,7 +1213,7 @@ function vk_native_check(file) {
     return vb_json({ ok: r === "ok", error: r });
   } catch (e) { return vb_json({ ok: false, error: String(e) }); }
 }
-// gráfico sobre o Effect Controls: cmd = show | poll | hide | where
+// gráfico sobre o Effect Controls, modo antigo (só Mac): cmd = show | poll | hide | where
 function vk_overlay(file, cmd, arg) {
   try {
     var lib = vk_lib(file);
@@ -1237,7 +1237,7 @@ function vk_curves(file, cmd, arg) {
     return vb_json({ ok: true, r: r });
   } catch (e) { return vb_json({ ok: false, error: String(e) }); }
 }
-// marcação do tracker sobre o Program Monitor: cmd = show | poll | hide | where
+// marcação do tracker sobre o Program Monitor (só Mac): cmd = show | poll | hide | where
 function vk_monitor(file, cmd, arg) {
   try {
     var lib = vk_lib(file);

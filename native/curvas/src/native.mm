@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 #include "es.h"
+#include "lang.h"
 #include "overlay.h"
 #include "premiere.h"
 #include "writer.h"
@@ -86,7 +87,7 @@ NSMutableArray* savedCurves() {
 }
 bool storePrefs() {
     if (prefsBroken) {                          // arquivo que não deu para ler nunca é sobrescrito
-        say("Não consegui ler as curvas salvas: nada foi gravado.");
+        say(tr("Não consegui ler as curvas salvas: nada foi gravado.", "I could not read the saved curves: nothing was written."));
         return false;
     }
     NSData* data = [NSJSONSerialization dataWithJSONObject:prefs options:NSJSONWritingPrettyPrinted error:nil];
@@ -168,7 +169,7 @@ std::string model(const pr::Scene& s) {
     out << "g " << (option(@"graphValue") ? 1 : 0) << ' ' << (option(@"graphSpeed") ? 1 : 0) << '\n';
     if (s.params.empty()) {
         shown = Shown{};
-        out << "i -\nm Selecione um clip com 2 ou mais keyframes.\n";
+        out << "i -\nm " << tr("Selecione um clip com 2 ou mais keyframes.", "Select a clip with 2 or more keyframes.") << '\n';
         return out.str();
     }
     const int active = activeOf(s);
@@ -226,19 +227,19 @@ std::string apply(const std::vector<std::pair<const pr::Param*, std::string>>& j
 
 void report(const std::string& error) {
     lastError = error;
-    if (!error.empty()) say("O Premiere recusou a gravação: " + error);
+    if (!error.empty()) say(tr("O Premiere recusou a gravação: ", "Premiere refused the change: ") + error);
 }
 
 // arrasto, botões e miniaturas do gráfico: "w k iv ii ov oi …", "L k …", "H k …"
 void writeFromGraph(const std::string& verb, std::istringstream& in) {
     pr::Scene s;
-    if (!pr::read(s, true).empty() || s.params.empty()) return say("O Effect Controls mudou: nada foi gravado.");
+    if (!pr::read(s, true).empty() || s.params.empty()) return say(tr("O Effect Controls mudou: nada foi gravado.", "Effect Controls changed: nothing was written."));
     const pr::Param* p = nullptr;
     for (const pr::Param& q : s.params)
         if (idOf(q) == shown.id) p = &q;
-    if (!p || p->keys.size() != shown.ticks.size()) return say("A seleção mudou: nada foi gravado.");
+    if (!p || p->keys.size() != shown.ticks.size()) return say(tr("A seleção mudou: nada foi gravado.", "The selection changed: nothing was written."));
     for (size_t i = 0; i < shown.ticks.size(); i++)
-        if (p->keys[i].t != shown.ticks[i]) return say("Os keyframes mudaram: nada foi gravado.");
+        if (p->keys[i].t != shown.ticks[i]) return say(tr("Os keyframes mudaram: nada foi gravado.", "The keyframes changed: nothing was written."));
     std::ostringstream plan;
     plan.precision(12);
     std::string word;
@@ -380,10 +381,10 @@ void setGraph(bool on) {
 void keepCurve(const double c[4]) {
     loadPrefs();
     NSMutableArray* saved = savedCurves();
-    NSString* name = [NSString stringWithFormat:@"Gráfico %lu", static_cast<unsigned long>(saved.count + 1)];
+    NSString* name = [NSString stringWithFormat:@"%@ %lu", @(tr("Gráfico", "Graph")), static_cast<unsigned long>(saved.count + 1)];
     [saved addObject:@{@"name": name, @"points": @[@{@"x": @0, @"y": @0, @"ox": @(c[0]), @"oy": @(c[1])},
                                                    @{@"x": @1, @"y": @1, @"ix": @(c[2]), @"iy": @(c[3])}]}];
-    if (storePrefs()) say(std::string("Curva salva: ") + name.UTF8String);
+    if (storePrefs()) say(std::string(tr("Curva salva: ", "Curve saved: ")) + name.UTF8String);
 }
 
 void deleteCurve(int i) {
@@ -393,7 +394,7 @@ void deleteCurve(int i) {
     const std::string name = curveName(saved[i]);
     [saved removeObjectAtIndex:i];
     prefs[@"preset"] = @"";
-    if (storePrefs()) say("Curva apagada: " + name);
+    if (storePrefs()) say(tr("Curva apagada: ", "Curve deleted: ") + name);
 }
 
 void toggleShow(const std::string& which) {
@@ -453,14 +454,14 @@ std::string shape(NSDictionary* curve) {
 void exportTo(NSURL* url) {
     NSDictionary* data = @{@"app": @"VE_HUB", @"kind": @"curves", @"version": @1, @"curves": savedCurves()};
     const bool ok = [[NSJSONSerialization dataWithJSONObject:data options:NSJSONWritingPrettyPrinted error:nil] writeToURL:url atomically:YES];
-    say(ok ? std::to_string(savedCurves().count) + " curva(s) exportada(s)." : "Não consegui salvar o arquivo.");
+    say(ok ? std::to_string(savedCurves().count) + tr(" curva(s) exportada(s).", " curve(s) exported.") : tr("Não consegui salvar o arquivo.", "I could not save the file."));
 }
 
 void exportCurves() {
     loadPrefs();
-    if (!savedCurves().count) return say("Nenhuma curva salva para exportar.");
+    if (!savedCurves().count) return say(tr("Nenhuma curva salva para exportar.", "No saved curves to export."));
     NSSavePanel* save = [NSSavePanel savePanel];
-    save.title = @"Exportar curvas";
+    save.title = @(tr("Exportar curvas", "Export curves"));
     save.nameFieldStringValue = @"curvas.vecurves";
     save.directoryURL = [NSURL fileURLWithPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Desktop"]];
     busy = true;
@@ -478,7 +479,7 @@ void importFrom(NSURL* url) {
     NSData* data = [NSData dataWithContentsOfURL:url];
     id json = data && data.length < 2000000 ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
     if (![json isKindOfClass:NSDictionary.class] || ![json[@"kind"] isEqual:@"curves"] || ![json[@"curves"] isKindOfClass:NSArray.class])
-        return say("Esse arquivo não é de curvas do VE_HUB.");
+        return say(tr("Esse arquivo não é de curvas do VE_HUB.", "That is not a VE_HUB curves file."));
     loadPrefs();
     NSMutableArray* saved = savedCurves();
     std::set<std::string> have;
@@ -500,12 +501,12 @@ void importFrom(NSURL* url) {
         added++;
     }
     if (added && !storePrefs()) return;
-    say(std::to_string(added) + " curva(s) importada(s)" + (repeated ? ", " + std::to_string(repeated) + " já existia(m)" : "") +
-        (bad ? ", " + std::to_string(bad) + " inválida(s)" : "") + ".");
+    say(std::to_string(added) + tr(" curva(s) importada(s)", " curve(s) imported") + (repeated ? ", " + std::to_string(repeated) + tr(" já existia(m)", " already there") : "") +
+        (bad ? ", " + std::to_string(bad) + tr(" inválida(s)", " invalid") : "") + ".");
 }
 void importCurves() {
     NSOpenPanel* open = [NSOpenPanel openPanel];
-    open.title = @"Importar curvas";
+    open.title = @(tr("Importar curvas", "Import curves"));
     open.directoryURL = [NSURL fileURLWithPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Desktop"]];
     busy = true;
     ovl::hide();
@@ -579,6 +580,11 @@ void hideAll() {
 
 void tick() {
     if (!started || busy) return;
+    if (lang::refresh()) {                      // trocaram PT | EN no Hub
+        note.clear();
+        ovl::forget();
+        buttonView.toolTip = @(tr("Curvas VE_HUB", "VE_HUB curves"));
+    }
     pr::Scene s;
     const CFAbsoluteTime before = CFAbsoluteTimeGetCurrent();
     const std::string error = pr::read(s, graphOn);
@@ -622,7 +628,7 @@ void extendMenu(NSMenu* menu) {
     if (!any) return;
     removeItems();
     loadPrefs();
-    NSMenu* curves = [[NSMenu alloc] initWithTitle:@"Curvas VE_HUB"];
+    NSMenu* curves = [[NSMenu alloc] initWithTitle:@(tr("Curvas VE_HUB", "VE_HUB curves"))];
     const bool keys = !better() || force;       // o atalho só aparece quando é nosso
     const unichar f9 = NSF9FunctionKey;
     NSString* k = keys ? [NSString stringWithCharacters:&f9 length:1] : @"";
@@ -632,10 +638,10 @@ void extendMenu(NSMenu* menu) {
     addItem(curves, @"Linear", "linear", @"", 0);
     addItem(curves, @"Hold", "hold", @"", 0);
     [curves addItem:NSMenuItem.separatorItem];
-    static const struct { const char* name; double c[4]; } ready[] = {
+    const struct { const char* name; double c[4]; } ready[] = {
         {"Sine", {0.37, 0, 0.63, 1}}, {"Quad", {0.45, 0, 0.55, 1}}, {"Cubic", {0.65, 0, 0.35, 1}}, {"Expo", {0.87, 0, 0.13, 1}},
-        {"Ease out forte", {0.16, 1, 0.3, 1}}, {"Ease in forte", {0.7, 0, 0.84, 0}}, {"Passa no fim", {0.34, 1.56, 0.64, 1}},
-        {"Recua no começo", {0.36, 0, 0.66, -0.56}}, {"Recua e passa", {0.68, -0.6, 0.32, 1.6}},
+        {tr("Ease out forte", "Strong ease out"), {0.16, 1, 0.3, 1}}, {tr("Ease in forte", "Strong ease in"), {0.7, 0, 0.84, 0}}, {tr("Passa no fim", "Overshoot"), {0.34, 1.56, 0.64, 1}},
+        {tr("Recua no começo", "Anticipate"), {0.36, 0, 0.66, -0.56}}, {tr("Recua e passa", "Anticipate and overshoot"), {0.68, -0.6, 0.32, 1.6}},
     };
     auto curve = [](const double* c) {
         std::ostringstream o;
@@ -652,7 +658,7 @@ void extendMenu(NSMenu* menu) {
         addItem(curves, @(curveName(saved).c_str()), curve(c), @"", 0);
     }
     NSMenuItem* line = NSMenuItem.separatorItem;
-    NSMenuItem* top = [[NSMenuItem alloc] initWithTitle:@"Curvas VE_HUB" action:nil keyEquivalent:@""];
+    NSMenuItem* top = [[NSMenuItem alloc] initWithTitle:@(tr("Curvas VE_HUB", "VE_HUB curves")) action:nil keyEquivalent:@""];
     top.submenu = curves;
     [menu addItem:line];
     [menu addItem:top];
@@ -675,6 +681,7 @@ void start() {
     started = true;
     menuTarget = [VEMenuTarget new];
     menuAdded = [NSMutableArray array];
+    lang::refresh();
     loadPrefs();
 
     buttonPanel = [[VEButtonPanel alloc] initWithContentRect:NSMakeRect(0, 0, 22, 22)
@@ -688,7 +695,7 @@ void start() {
     buttonPanel.backgroundColor = NSColor.clearColor;
     buttonPanel.acceptsMouseMovedEvents = YES;
     buttonView = [[VEButtonView alloc] initWithFrame:NSMakeRect(0, 0, 22, 22)];
-    buttonView.toolTip = @"Curvas VE_HUB";
+    buttonView.toolTip = @(tr("Curvas VE_HUB", "VE_HUB curves"));
     [buttonView addTrackingArea:[[NSTrackingArea alloc] initWithRect:NSZeroRect
                                                              options:NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways | NSTrackingInVisibleRect
                                                                owner:buttonView

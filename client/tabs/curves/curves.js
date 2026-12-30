@@ -1,14 +1,15 @@
 /* Aba CURVAS — desenhe a curva de aceleração e aplique entre os keyframes dos clips selecionados.
- * No Mac a curva vira o ease bezier dos próprios keyframes (native.js + bin/VECurvas_*.bundle),
- * num único desfazer. Onde isso não dá (Windows, UXP, outro tipo de parâmetro), como a API do
- * Premiere não mexe nas alças, a curva é escrita quadro a quadro (keyframes lineares).
+ * A curva vira o ease bezier dos próprios keyframes (native.js + bin/VECurvas_*.bundle no Mac,
+ * .dll no Windows), num único desfazer. Onde isso não dá (UXP, outra versão do Premiere, outro
+ * tipo de parâmetro), como a API do Premiere não mexe nas alças, a curva é escrita quadro a quadro (keyframes lineares).
  * Os keyframes originais ficam guardados: dá para aplicar outra curva por cima.
  */
 (function () {
   'use strict';
   var DEMO = VE.DEMO, path = VE.node.path;
   var ui, r, prefs, PREFS_FILE, MEM_FILE, busy = false, info = null, drag = null, sel = 0;
-  var LIB = 'VECurvas_29.bundle', native = null;   // null: ainda não testou; depois, a promessa do teste
+  var LIB = VE.WIN ? 'VECurvas_w16.dll' : 'VECurvas_30.bundle', UNDO = VE.WIN ? 'Ctrl+Z' : '⌘Z';
+  var native = null;   // null: ainda não testou; depois, a promessa do teste
 
   var PAD = 0.24;   // folga acima e abaixo para curvas que passam do ponto
   var YMIN = -PAD * 1.8, YMAX = 1 + PAD * 1.8;
@@ -335,10 +336,10 @@
     if (!quiet) status(info.props.length ? 'Escolha a curva e clique em Aplicar.' : 'Selecione um clip com 2 ou mais keyframes.', info.props.length ? 'ok' : '');
   }
 
-  // a biblioteca existe só para o Premiere no Mac (CEP); testa uma vez por sessão do painel
+  // a biblioteca existe só para o painel CEP; testa uma vez por sessão do painel
   function libFile() { return path.join(VE.EXT_DIR, 'bin', LIB); }
   VE.nativeLib = libFile;                    // a mesma biblioteca marca o tracker no Program Monitor
-  function canNative() { return !DEMO && !window.VE_UXP && process.platform === 'darwin' && VE.node.fs.existsSync(libFile()); }
+  function canNative() { return !DEMO && !window.VE_UXP && VE.node.fs.existsSync(libFile()); }
   // quem perguntar antes da resposta espera a mesma (e não cai no quadro a quadro por engano)
   function hasNative() {
     if (!native) native = !canNative() ? Promise.resolve(false) : VE.call('vk_native_check', libFile()).then(function (res) {
@@ -364,7 +365,7 @@
     var res = await VE.call('vk_native', libFile(), 'Curva VE_HUB', jobs);
     if (!res.ok) { console.warn('curva nativa falhou:', res.error); return false; }
     VE.saveJSON(MEM_FILE, mem);
-    status('Curva aplicada em ' + res.done + (res.done > 1 ? ' animações' : ' animação') + '. ⌘Z desfaz.', 'ok');
+    status('Curva aplicada em ' + res.done + (res.done > 1 ? ' animações' : ' animação') + '. ' + UNDO + ' desfaz.', 'ok');
     return true;
   }
 
@@ -424,7 +425,7 @@
         if (out.ok) {
           marked.forEach(function (p) { delete mem[memKey(p)]; });
           VE.saveJSON(MEM_FILE, mem);
-          status('Curva tirada de ' + out.done + (out.done > 1 ? ' animações' : ' animação') + '. ⌘Z desfaz.', 'ok');
+          status('Curva tirada de ' + out.done + (out.done > 1 ? ' animações' : ' animação') + '. ' + UNDO + ' desfaz.', 'ok');
           return await read(true);
         }
         console.warn('curva nativa falhou:', out.error);
@@ -505,7 +506,7 @@
 
   function graphCmd(cmd, arg) { return VE.call('vk_overlay', libFile(), cmd, arg || ''); }
   function graphButton() { r('graph').textContent = graph.on ? 'Fechar o gráfico' : 'Gráfico no Effect Controls'; }
-  function graphSay(text) { graph.note = text; graph.noteUntil = Date.now() + 3500; }
+  function graphSay(text) { graph.note = VE.t(text); graph.noteUntil = Date.now() + 3500; }
 
   // value e speed graph: cada um liga e desliga; um deles sempre fica
   function graphShown() {
@@ -548,12 +549,12 @@
     var data = await VE.call('vk_info');
     if (!graph.on) return;
     graph.model = null;
-    if (!data.ok || !data.props.length) return graphCmd('show', 'm ' + (data.ok ? 'Selecione um clip com 2 ou mais keyframes.' : data.error));
+    if (!data.ok || !data.props.length) return graphCmd('show', 'm ' + VE.t(data.ok ? 'Selecione um clip com 2 ou mais keyframes.' : data.error));
     var n = data.props.length;
     graph.prop = ((graph.prop % n) + n) % n;
     var p = data.props[graph.prop];
     var out = ['n ' + graphNames(data.props).join('\t'), 'a ' + graph.prop, 'i ' + p.clip + '|' + p.comp + '|' + p.prop];
-    if (!VECurvasNative.supported(p.keys[0].v)) return graphCmd('show', out.concat('m Este tipo de parâmetro não tem gráfico.').join('\n'));
+    if (!VECurvasNative.supported(p.keys[0].v)) return graphCmd('show', out.concat('m ' + VE.t('Este tipo de parâmetro não tem gráfico.')).join('\n'));
     var res = await VE.call('vk_keys', libFile(), { clip: p.clip, comp: p.comp, prop: p.prop, ticks: p.keys.map(function (k) { return k.ticks; }) });
     if (!graph.on) return;
     if (!res.ok) return graphCmd('show', out.concat('m ' + res.error).join('\n'));
@@ -686,8 +687,9 @@
 
   async function graphToggle() {
     if (graph.on && !graph.direct) return graphOff();
-    if (!(await hasNative())) return status('O gráfico só funciona no Premiere para Mac.', 'err');
+    if (!(await hasNative())) return status('O gráfico não funciona nesta versão do Premiere.', 'err');
     if (await graphToggleDirect()) return;
+    if (VE.WIN) return status('O gráfico não funciona nesta versão do Premiere.', 'err');   // o modo antigo só existe no Mac
     graph.direct = false;
     graph.on = true;
     graph.last = 0;
@@ -726,7 +728,7 @@
     });
     cv.addEventListener('dblclick', removePoint);
     r('keep').addEventListener('click', async function () {
-      var name = await VE.askName('Salvar curva', 'Minha curva ' + (prefs.saved.length + 1), '');
+      var name = await VE.askName('Salvar curva', VE.t('Minha curva') + ' ' + (prefs.saved.length + 1), '');
       if (!name) return;
       prefs.saved.push({ name: name, points: copy(prefs.points) });
       prefs.preset = 'my' + (prefs.saved.length - 1);
@@ -745,7 +747,7 @@
       if (b) { graphShowToggle(b.dataset.g); VE.releaseFocus(); }
     });
     graphShown();
-    // no Mac a linha do gráfico aparece já: enquanto o Premiere não responde, o botão fica apagado dizendo por quê
+    // a linha do gráfico aparece já: enquanto o Premiere não responde, o botão fica apagado dizendo por quê
     var answered = false;
     if (canNative()) {
       r('graphrow').hidden = false;

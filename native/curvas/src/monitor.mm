@@ -15,6 +15,7 @@
 #include <vector>
 #include "es.h"
 #include "keyframes.h"
+#include "lang.h"
 
 namespace {
 
@@ -136,15 +137,15 @@ struct Button {
     const double W = self.bounds.size.width, H = self.bounds.size.height;
     const bool narrow = W < 440, ready = !data.busy && (data.tracked || [self marked]);
     struct Want { const char* action; const char* label; const char* small; bool gap; };
-    const Want wants[] = {{"mode p", "Pontos", "Pontos", false}, {"mode a", "Área", "Área", false},
-                          {"t b", "◀ Trás", "◀", true}, {"t fb", "Os dois", "◀▶", false}, {"t f", "Frente ▶", "▶", false},
-                          {"clear", "Limpar", "Limpar", true}, {"x", "×", "×", false}};
+    const Want wants[] = {{"mode p", tr("Pontos", "Points"), tr("Pontos", "Points"), false}, {"mode a", tr("Área", "Area"), tr("Área", "Area"), false},
+                          {"t b", tr("◀ Trás", "◀ Backward"), "◀", true}, {"t fb", tr("Os dois", "Both"), "◀▶", false}, {"t f", tr("Frente ▶", "Forward ▶"), "▶", false},
+                          {"clear", tr("Limpar", "Clear"), tr("Limpar", "Clear"), true}, {"x", "×", "×", false}};
     double x = 18;                                     // a alça de arrastar
     for (const Want& w : wants) {
         Button b;
         b.action = w.action;
         b.label = narrow ? w.small : w.label;
-        if (b.action == "clear" && data.pending) b.label = "Cancelar";
+        if (b.action == "clear" && data.pending) b.label = tr("Cancelar", "Cancel");
         if (w.gap) x += 8;
         b.rect = NSMakeRect(x, 3, std::max(24.0, textWidth(b.label, 11) + (narrow ? 12 : 16)), 20);
         x += b.rect.size.width + 2;
@@ -156,7 +157,8 @@ struct Button {
     double use = 0;                                    // segunda linha: o que fazer com o rastreio
     const size_t first = buttons.size();
     if (data.tracked) {
-        const Want uses[] = {{"u follow", "Seguir", "Seguir", false}, {"u lock", "Travar", "Travar", true}, {"u smooth", "Suavizar", "Suavizar", false}};
+        const Want uses[] = {{"u follow", tr("Seguir", "Follow"), tr("Seguir", "Follow"), false}, {"u lock", tr("Travar", "Lock"), tr("Travar", "Lock"), true},
+                             {"u smooth", tr("Suavizar", "Smooth out"), tr("Suavizar", "Smooth out"), false}};
         for (const Want& w : uses) {
             Button b;
             b.action = w.action;
@@ -229,9 +231,9 @@ struct Button {
     if (!warn.empty()) return warn;
     if (!hover.empty()) return hover;
     if (!data.note.empty()) return data.note;
-    if (data.pending) return "Ajuste neste quadro: clique em Frente ▶, ◀ Trás ou Os dois para rastrear daqui.";
-    return data.area ? "Arraste um retângulo em cima do que deve ser seguido."
-                     : "Clique no que deve ser seguido. Um segundo ponto rastreia também giro e tamanho.";
+    if (data.pending) return tr("Ajuste neste quadro: clique em Frente ▶, ◀ Trás ou Os dois para rastrear daqui.", "Adjustment on this frame: click Forward ▶, ◀ Backward or Both to track from here.");
+    return data.area ? tr("Arraste um retângulo em cima do que deve ser seguido.", "Drag a rectangle over what should be followed.")
+                     : tr("Clique no que deve ser seguido. Um segundo ponto rastreia também giro e tamanho.", "Click what should be followed. A second point also tracks rotation and size.");
 }
 
 - (void)drawRect:(NSRect)dirty {
@@ -426,13 +428,13 @@ struct Button {
     std::string tip;
     for (const Button& b : buttons) {
         if (!NSPointInRect(p, b.rect)) continue;
-        if (b.action == "t b") tip = "Rastrear para trás";
-        else if (b.action == "t f") tip = "Rastrear para frente";
-        else if (b.action == "t fb") tip = "Rastrear para os dois lados";
-        else if (b.action == "x") tip = "Fechar a marcação";
-        else if (b.action == "u follow") tip = "Os clipes selecionados na timeline seguem o alvo";
-        else if (b.action == "u lock") tip = "Neste vídeo: o alvo fica parado";
-        else if (b.action == "u smooth") tip = "Neste vídeo: tira o tremor (suavidade no painel)";
+        if (b.action == "t b") tip = tr("Rastrear para trás", "Track backward");
+        else if (b.action == "t f") tip = tr("Rastrear para frente", "Track forward");
+        else if (b.action == "t fb") tip = tr("Rastrear para os dois lados", "Track both ways");
+        else if (b.action == "x") tip = tr("Fechar a marcação", "Close the marking");
+        else if (b.action == "u follow") tip = tr("Os clipes selecionados na timeline seguem o alvo", "The clips selected in the timeline follow the target");
+        else if (b.action == "u lock") tip = tr("Neste vídeo: o alvo fica parado", "In this video: the target stays still");
+        else if (b.action == "u smooth") tip = tr("Neste vídeo: tira o tremor (suavidade no painel)", "In this video: removes the shake (smoothness in the panel)");
     }
     if (!NSPointInRect(p, bar) && NSPointInRect(p, [self visibleImage]) && (!data.tracked || !data.marks.empty()) && !data.busy && warn.empty()) [NSCursor.crosshairCursor set];
     else [NSCursor.arrowCursor set];
@@ -564,6 +566,7 @@ void place() {
         alive = now - lastContact < 4;
     }
     if (!alive) { close(); return; }          // o painel fechou ou travou: a camada some
+    lang::refresh();
     [view adopt];
     Spot spot;
     if (!locate(spot)) { hide(monitorApi().ok ? "Program Monitor nao esta visivel" : "esta versao do Premiere nao e suportada"); return; }
@@ -571,7 +574,7 @@ void place() {
     view->shown = spot.shown;
     // a imagem tem que ter o formato do quadro da sequência: senão o monitor está num modo que não serve
     const double want = view->data.seqW / view->data.seqH, got = spot.image.size.height > 0 ? spot.image.size.width / spot.image.size.height : 0;
-    view->warn = spot.image.size.width < 20 || std::fabs(got / want - 1) > 0.02 ? "O monitor não está mostrando a imagem da sequência." : "";
+    view->warn = spot.image.size.width < 20 || std::fabs(got / want - 1) > 0.02 ? tr("O monitor não está mostrando a imagem da sequência.", "The monitor is not showing the sequence image.") : "";
     [panel setFrame:spot.frame display:NO];
     if (panel.parentWindow != spot.owner) {
         [panel.parentWindow removeChildWindow:panel];

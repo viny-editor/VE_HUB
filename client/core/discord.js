@@ -61,7 +61,7 @@
   }
 
   function activity() {
-    var out = { details: 'Editando no Premiere Pro', timestamps: { start: started }, instance: false };
+    var out = { details: VE.t('Editando no Premiere Pro'), timestamps: { start: started }, instance: false };
     var name = project.split(/[\\/]/).pop().replace(/\.prproj$/i, '');
     var bits = [];
     if (cfg.name && name) bits.push(name);

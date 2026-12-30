@@ -504,7 +504,7 @@
       }
     }
     lines.push('k ' + tone);
-    if (note) lines.push('q ' + note.replace(/[\r\n]+/g, ' '));
+    if (note) lines.push('q ' + VE.t(note).replace(/[\r\n]+/g, ' '));
     return lines.join('\n');
   }
 

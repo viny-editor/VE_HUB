@@ -12,6 +12,11 @@ static VEGraphView* g;
 static NSWindow* win;
 const double W = 404, H = 437;
 
+static void picture(const char* file) {
+    NSBitmapImageRep* rep = [g bitmapImageRepForCachingDisplayInRect:g.bounds];
+    [g cacheDisplayInRect:g.bounds toBitmapImageRep:rep];
+    [[rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:@(file) atomically:YES];
+}
 static std::string take() {
     std::lock_guard<std::mutex> lock(gate);
     std::string r = events;
@@ -338,9 +343,33 @@ int main() {
         g->picked = set({1, 2});
         g->boxing = true; g->boxFrom = NSMakePoint(20, 150); g->boxTo = NSMakePoint(200, 300);
         [g openMenu:NSMakePoint(300, 90) saved:0];
-        NSBitmapImageRep* rep = [g bitmapImageRepForCachingDisplayInRect:g.bounds];
-        [g cacheDisplayInRect:g.bounds toBitmapImageRep:rep];
-        [[rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:@"build/overlay_test.png" atomically:YES];
+        picture("build/overlay_test.png");
+        g->boxing = false;
+
+        // ---------- idioma ----------
+        lang::file() = [NSTemporaryDirectory() stringByAppendingPathComponent:@"ve_hub_idioma.json"];
+        auto choose = [&](NSString* json) { [json writeToFile:lang::file() atomically:YES encoding:NSUTF8StringEncoding error:nil]; return lang::refresh(); };
+        load("", "lang");
+        auto hint = [&](const std::string& action) {
+            refresh();
+            for (const Item& it : g->items) if (it.action == action) return it.hint;
+            return std::string();
+        };
+        check(hint("close") == "Fecha o gráfico", "começa em português");
+        check(choose(@"{\"tab\": \"curves\", \"lang\": \"en\"}") && hint("close") == "Closes the graph", "o EN do Hub troca o gráfico");
+        check(!lang::refresh() && lang::english(), "sem mudança no arquivo não troca de novo");
+        check(!choose(@"{\"lang\": \"p") && lang::english(), "arquivo pela metade é ignorado");
+        std::string odd;
+        for (const Item& it : g->items) for (unsigned char ch : it.hint) if (ch == 0xc3) odd = it.hint;
+        check(odd.empty(), "nenhuma dica ficou em português " + odd);
+        [g rightMouseDown:mouse(NSEventTypeRightMouseDown, center("save"), 0)];
+        check(g->menuRows.size() == 2 && g->menuRows[0].label == "Export saved curves…", "menu em inglês");
+        click(NSMakePoint(5, H - 5));
+        take();
+        picture("build/grafico_en.png");
+        check(choose(@"{\"tab\": \"curves\", \"lang\": \"pt\"}") && hint("close") == "Fecha o gráfico", "volta para português");
+        picture("build/grafico_pt.png");
+        [NSFileManager.defaultManager removeItemAtPath:lang::file() error:nil];
     }
     printf("%d falha(s)\n", failures);
     return failures ? 1 : 0;

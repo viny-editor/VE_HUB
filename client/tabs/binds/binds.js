@@ -249,7 +249,7 @@
   function rowOf(c) { return r('list').querySelector('.bind[data-id="' + c.id + '"]'); }
 
   // byKey: veio de um atalho, com o olho no Premiere → o erro também aparece flutuando sobre ele
-  function toast(m) { sendKeys('TOAST ' + Buffer.from(m, 'utf8').toString('base64')); }
+  function toast(m) { sendKeys('TOAST ' + Buffer.from(VE.t(m), 'utf8').toString('base64')); }
   async function run(c, at, byKey) {
     if (busy) { if (byKey) toast('Calma: ainda estou aplicando o anterior.'); return; }
     var li = rowOf(c);

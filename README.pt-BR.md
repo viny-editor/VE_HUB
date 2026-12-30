@@ -2,7 +2,7 @@
 
 [English](README.md) · **Português**
 
-Hub de ferramentas para o Adobe Premiere Pro (macOS). Um painel só, com abas, no visual retrô da Viny Edits.
+Hub de ferramentas para o Adobe Premiere Pro, no macOS e no Windows (experimental). Um painel só, com abas, no visual retrô da Viny Edits. Em português ou inglês: troque em **PT | EN**, no topo.
 
 <a href="https://github.com/viny-editor/VE_HUB/releases/download/v1.27.0/VE_HUB-1.27.0.zxp"><img src="docs/img/baixar.svg" alt="Baixar o instalador (.zxp)" width="360" height="72"></a>
 
@@ -16,7 +16,7 @@ Hub de ferramentas para o Adobe Premiere Pro (macOS). Um painel só, com abas, n
 | **Barra de ícones** (fixa embaixo, em todas as abas) | Ferramentas rápidas: camada de ajuste (por cima da seleção), texto, colar imagem do clipboard (o PNG fica em `VE_IMAGENS` na pasta do projeto), congelar quadro, aninhar, desaninhar, duplicar na track de cima, encaixar no quadro, espelhar, Transform, e copiar/colar estilo (no tempo original, ajustado ao clip ou no fim). |
 | **WATCH** | Liga uma pasta do Finder ao projeto, vigia as subpastas marcadas e importa o que chegar para bins com o mesmo nome. |
 | **TOOLS** | Marcar as batidas no próprio clip da música, bounce (entrada/saída), texto animado e contador de números como modelos `.mogrt` editáveis em Properties (pasta `mogrt/`, gerados por `helper/criar-mogrt.jsx` + `helper/ajustar-mogrt.py`). |
-| **CURVAS** | Editor de curva livre em Valor ou Velocidade (pontos, alças e curvas salvas, mais os prontos) aplicado entre os keyframes dos clips selecionados. No Mac com Apple Silicon grava o ease nativo nos keyframes (⌘Z desfaz) e mostra o gráfico em cima dos keyframes do Effect Controls, acompanhando seleção, zoom e rolagem, para arrastar as alças ali. Um botão ao lado do funil, embaixo do Effect Controls, abre sem precisar do Hub. F9 / Shift+F9 / ⌘⇧F9 suavizam os keyframes escolhidos (chegada, saída), e o botão direito tem curvas prontas e salvas (com o mod Better Premiere instalado, o F9 fica com ele). Esse gráfico direto, o botão, o F9 e o menu precisam do Premiere 27.0; nas outras versões fica o gráfico anterior. **Tirar curva** deixa só os seus keyframes, com movimento linear. |
+| **CURVAS** | Editor de curva livre em Valor ou Velocidade (pontos, alças e curvas salvas, mais os prontos) aplicado entre os keyframes dos clips selecionados. No Mac com Apple Silicon e no Windows grava o ease nativo nos keyframes (⌘Z ou Ctrl+Z desfaz) e mostra o gráfico em cima dos keyframes do Effect Controls, acompanhando seleção, zoom e rolagem, para arrastar as alças ali. Um botão ao lado do funil, embaixo do Effect Controls, abre sem precisar do Hub. F9 / Shift+F9 / ⌘⇧F9 suavizam os keyframes escolhidos (chegada, saída), e o botão direito tem curvas prontas e salvas (com o mod Better Premiere instalado, o F9 fica com ele). Esse gráfico direto, o botão, o F9 e o menu precisam do Premiere 27.0; nas outras versões fica o gráfico anterior. **Tirar curva** deixa só os seus keyframes, com movimento linear. |
 | **PARENT** | Um clipe (filho) segue Posição, Escala e Rotação de outro (pai), num segundo efeito Motion calculado. Com o Hub aberto, o que mudar no pai ou no filho recalcula sozinho. |
 | **TRACK** | Rastreia pontos ou uma área de um vídeo (Mac com Apple Silicon e `ffmpeg`). Outros clipes passam a seguir o ponto, dá para criar um null ou estabilizar o próprio vídeo (Travar / Suavizar), e dá para marcar direto no Program Monitor. |
 | **AUTOCUT** | Tira os silêncios do clip de voz selecionado: ANALISAR mostra numa barra o que sai, CORTAR corta e junta (ou deixa o buraco). Volume do silêncio, duração mínima e folga ajustáveis. Precisa do ffmpeg. |
@@ -97,6 +97,7 @@ Funções do núcleo (`client/core/core.js`):
 - `VE.run(programa, args)` roda um programa do sistema.
 - `VE.dataDir(nome)`, `VE.loadJSON` e `VE.saveJSON` guardam dados.
 - `VE.askName(...)` abre a caixa de nome.
+- Escreva os textos da aba em português e ponha o inglês em `client/core/i18n.js`; `node helper/test-i18n.mjs` lista os que faltam. `VE.t(texto)` traduz o que não está na página (janelas do sistema).
 - `VE.node` dá acesso a `fs`, `path`, `os` e `child_process`.
 
 Um duplo clique na versão (ex.: **v1.19**) recarrega o painel e o ExtendScript, sem reabrir o Premiere.
@@ -109,6 +110,7 @@ host/host.jsx          ExtendScript: vb_* (BINDS) e vh_* (importar / colocar no 
 bin/clipboard.js       ajudante JXA do BINDS (clipboard, colar, colar atributos, desfazer)
 bin/vehub-keys         teclas de atalho globais (compilado de helper/vehub-keys.swift)
 bin/VECurvas_*.bundle  biblioteca nativa: ease, gráfico e marcação no monitor (de native/curvas/)
+bin/VECurvas_*.dll     a mesma no Windows, sem a marcação no monitor (o código-fonte ainda não está neste repositório)
 bin/ve-track           rastreador (de native/tracker/)
 helper/                código-fonte dos programas em Swift
 native/                código-fonte em C++ da biblioteca nativa e do rastreador, com os testes
@@ -122,7 +124,7 @@ build-zxp.sh           gera dist/VE_HUB-<versão>.zxp assinado
 ## Dados
 
 Ficam em `~/Library/Application Support/`:
-- `VE_HUB/hub.json`: aba aberta e se o Hub está na janela separada (`out`).
+- `VE_HUB/hub.json`: aba aberta, idioma (`lang`) e se o Hub está na janela separada (`out`).
 - `VE_HUB/assets.json`: pastas linkadas e filtro.
 - `VE_HUB/download.json`: fila.
 - `VE_BINDS/`: binds.
@@ -167,7 +169,7 @@ Usa o mesmo certificado Viny Edits do VE_BINDS (`../VE_BINDS-signing`).
 
 - Feito e testado no macOS. O suporte a Windows é experimental (veja abaixo).
 - DOWNLOAD precisa do `yt-dlp`, `ffmpeg` e `deno` instalados.
-- O ease nativo, o gráfico no Effect Controls, o TRACK e a marcação no Program Monitor só existem no Mac com Apple Silicon, e foram testados apenas no Premiere Pro 27.0.1.
+- O ease nativo e o gráfico no Effect Controls existem no Mac com Apple Silicon e no Windows; o TRACK e a marcação no Program Monitor, só no Mac com Apple Silicon. Tudo foi testado apenas no Premiere Pro 27.0.1.
 - A biblioteca nativa usa funções internas do Premiere, que não são uma API pública da Adobe: uma atualização pode quebrá-la. Se ela não encontrar o que precisa, a CURVAS escreve quadro a quadro e o botão do gráfico some; a marcação no monitor pode falhar (marque pelo painel).
 
 ## Legendas (Tools › Legendas)
@@ -183,6 +185,10 @@ python3 -m venv "$HOME/Library/Application Support/VE_HUB/whisper"
 Para usar um `mlx-whisper` que já existe, grave `{"python": "/caminho/do/venv/bin/python"}` em `~/Library/Application Support/VE_HUB/captions.json`.
 
 AUTOCUT: corta só as tracks selecionadas ou todas; **DESFAZER AUTOCUT** volta o último corte usando o desfazer do Premiere (só enquanto o painel estiver aberto). Faixas de legenda não são cortadas.
+
+Novidades da 1.28:
+- **CURVAS** no Windows igual ao Mac: ease nativo com Ctrl+Z, gráfico sobre os keyframes do Effect Controls, botão ao lado do funil, F9 e curvas no botão direito. Testado no Premiere 27.0.1; se a biblioteca não reconhecer a sua versão do Premiere, a curva é escrita quadro a quadro, como antes.
+- **PT | EN** no topo do Hub troca os textos entre português e inglês, no Mac e no Windows. O gráfico, o botão e o menu dele acompanham; no Mac, também a marcação no Program Monitor e a janela separada.
 
 Novidades da 1.27:
 - Gráfico da **CURVAS** no Mac refeito para trabalhar direto com o Premiere: fica em cima dos keyframes do Effect Controls e acompanha seleção, zoom e rolagem.
@@ -220,10 +226,12 @@ Novidades da 1.20:
 
 Tools › Escala: linha pontilhada com bordas e medida (`mogrt/VE Escala.mogrt`, gerado por `helper/criar-escala.jsx`).
 
-## Windows (experimental, ainda não testado num PC)
+## Windows (experimental)
+
+No PC, a CURVAS e a troca de idioma foram testadas; o resto ainda não. TRACK, marcação no Program Monitor e janela separada não existem no Windows.
 
 1. Instale os programas: `winget install Gyan.FFmpeg yt-dlp.yt-dlp DenoLand.Deno`
-2. Copie a pasta do plugin para `%APPDATA%\Adobe\CEP\extensions\com.vinyedits.vehub` (sem .zxp assinado, ative o `PlayerDebugMode` em `HKCU\Software\Adobe\CSXS.11`).
+2. Instale o `.zxp` (opção A). Sem ele, copie a pasta do plugin para `%APPDATA%\Adobe\CEP\extensions\com.vinyedits.vehub` e ative o `PlayerDebugMode` (valor de texto `1`) em `HKCU\Software\Adobe\CSXS.12`.
 3. Instale as fontes Inter, Montserrat, Oswald e Bangers.
 4. Legendas (opcional, Python 3.10–3.12):
    ```

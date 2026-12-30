@@ -71,7 +71,7 @@ footer { color: var(--muted); font-size: 13px; padding-top: 24px; }
   <div>
     <div class="marca"><i></i>Viny Edits Hub <a href="index.html" hreflang="en" lang="en">English</a></div>
     <h1>O que cada função faz</h1>
-    <p>Um painel só, com abas, dentro do Premiere Pro. Feito no Mac, para edição do dia a dia: atalhos, assets, animação, rastreio e cortes.</p>
+    <p>Um painel só, com abas, dentro do Premiere Pro. Feito no Mac, para edição do dia a dia: atalhos, assets, animação, rastreio e cortes. Em português ou inglês: troque em <b>PT | EN</b>, no topo.</p>
   </div>
   <div><a class="baixar" href="https://github.com/viny-editor/VE_HUB/releases/download/v1.27.0/VE_HUB-1.27.0.zxp">⬇ Baixar o instalador (.zxp)</a><small>Versão 1.27.0, 1,3 MB. O download começa na hora.</small></div>
 </header>
@@ -142,7 +142,7 @@ footer { color: var(--muted); font-size: 13px; padding-top: 24px; }
     <h2>Curvas</h2>
     <p class="resumo">Muda o jeito que a animação acelera e freia entre os keyframes.</p>
     <ol><li>Selecione um clipe com dois ou mais keyframes.</li><li>Desenhe a curva, em Valor ou Velocidade, ou escolha uma pronta: Suave, Ease in, Quicar, Elástico e outras.</li><li>Clique em <b>Aplicar curva</b>. <b>Tirar curva</b> deixa só os seus keyframes, com movimento linear.</li><li>No Mac, <b>Gráfico no Effect Controls</b> abre o gráfico em cima do painel do Premiere, para arrastar as alças ali. No Premiere 27.0 ele acompanha a seleção, o zoom e a rolagem do Effect Controls, também abre pelo botão ao lado do funil, e o F9 ou o botão direito suavizam os keyframes escolhidos.</li></ol>
-    <p class="nota">No Mac com Apple Silicon a curva vai para o ease nativo dos keyframes, e ⌘Z desfaz. Sem isso, o Hub escreve a animação quadro a quadro.</p>
+    <p class="nota">No Mac com Apple Silicon e no Windows, com o Premiere 27, a curva vai para o ease nativo dos keyframes, e ⌘Z ou Ctrl+Z desfaz. Sem isso, o Hub escreve a animação quadro a quadro.</p>
   </div>
   <div class="imagens"><figure><img class="painel" src="img/curvas.png" alt="Aba Curvas com o editor de curva" width="380" height="921" loading="lazy"><figcaption>Editor no painel</figcaption></figure><figure><img class="painel" src="img/grafico.png" alt="Gráfico de valor e velocidade com alças" width="404" height="437" loading="lazy"><figcaption>O gráfico que abre sobre o Effect Controls</figcaption></figure></div>
 </section>
@@ -215,10 +215,11 @@ footer { color: var(--muted); font-size: 13px; padding-top: 24px; }
 
 <section id="precisa" class="larga">
   <h2>O que precisa</h2>
-  <p>O Hub foi feito e testado no macOS. O Windows é experimental.</p>
+  <p>O Hub foi feito e testado no macOS. O Windows é experimental: a Curvas e a troca de idioma foram testadas num PC, o resto ainda não.</p>
   <div class="tabela"><table>
     <tr><th>Função</th><th>Precisa de</th></tr>
-    <tr><td>Ease nativo, gráfico, Track e marcação no monitor</td><td>Mac com Apple Silicon. Testados apenas no Premiere Pro 27.0.1; uma atualização do Premiere pode quebrá-los.</td></tr>
+    <tr><td>Ease nativo e gráfico</td><td>Mac com Apple Silicon ou Windows (64 bits). Testados apenas no Premiere Pro 27.0.1; uma atualização do Premiere pode quebrá-los.</td></tr>
+    <tr><td>Track e marcação no monitor</td><td>Mac com Apple Silicon. Testados apenas no Premiere Pro 27.0.1; uma atualização do Premiere pode quebrá-los.</td></tr>
     <tr><td>Download</td><td><code>brew install yt-dlp ffmpeg deno</code></td></tr>
     <tr><td>Batidas e AutoCut</td><td><code>brew install ffmpeg</code></td></tr>
     <tr><td>Legendas</td><td>ffmpeg e mlx-whisper. <a href="https://github.com/viny-editor/VE_HUB/blob/main/README.pt-BR.md#legendas-tools--legendas">Como instalar</a></td></tr>

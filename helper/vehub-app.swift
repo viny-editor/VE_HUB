@@ -182,6 +182,7 @@ final class Hub: NSObject, NSApplicationDelegate, WKURLSchemeHandler, WKScriptMe
             if pinned && (win.isKeyWindow || NSApp.isActive), let a = NSWorkspace.shared.runningApplications.first(where: isPremiere) { a.activate(options: []) }
         case "pin": pinned = m["on"] as? Bool ?? true; UserDefaults.standard.set(pinned, forKey: "pinned"); level()
         case "pinned?": web.evaluateJavaScript("window.VE_PIN && VE_PIN(\(pinned)); 0")
+        case "lang": buildMenu(m["en"] as? Bool ?? false)
         case "close": exit(0)
         case "url": if let u = URL(string: m["url"] as? String ?? ""), ["http", "https"].contains(u.scheme ?? "") { NSWorkspace.shared.open(u) }
         case "drag": drag(m["files"] as? [String] ?? [])
@@ -211,27 +212,42 @@ final class Hub: NSObject, NSApplicationDelegate, WKURLSchemeHandler, WKScriptMe
     func ended() { web.evaluateJavaScript("window.__veEvent && __veEvent({t:'dragend'}); 0") }
 }
 
+// ---------- menus: português ou inglês, como o PT | EN do Hub ----------
+func buildMenu(_ en: Bool) {
+    let menu = NSMenu()
+    func sub(_ t: String, _ items: [(String, Selector, String)]) {
+        let i = NSMenuItem(), m = NSMenu(title: t)
+        items.forEach { m.addItem(withTitle: $0.0, action: $0.1, keyEquivalent: $0.2) }
+        i.submenu = m; menu.addItem(i)
+    }
+    sub("Viny Edits Hub", [(en ? "Hide" : "Ocultar", #selector(NSApplication.hide(_:)), "h"),
+                           (en ? "Back to Premiere and close" : "Voltar para o Premiere e fechar", #selector(NSApplication.terminate(_:)), "q")])
+    sub(en ? "Edit" : "Editar", [(en ? "Undo" : "Desfazer", Selector(("undo:")), "z"), (en ? "Cut" : "Cortar", #selector(NSText.cut(_:)), "x"),
+                                 (en ? "Copy" : "Copiar", #selector(NSText.copy(_:)), "c"), (en ? "Paste" : "Colar", #selector(NSText.paste(_:)), "v"),
+                                 (en ? "Select all" : "Selecionar tudo", #selector(NSText.selectAll(_:)), "a")])
+    sub(en ? "Window" : "Janela", [(en ? "Minimize" : "Minimizar", #selector(NSWindow.performMiniaturize(_:)), "m"),
+                                   (en ? "Close" : "Fechar", #selector(NSWindow.performClose(_:)), "w")])
+    NSApp.mainMenu = menu
+}
+// a escolha gravada pelo Hub, para antes de a página carregar
+func savedEnglish() -> Bool {
+    let f = NSHomeDirectory() + "/Library/Application Support/VE_HUB/hub.json"
+    guard let d = FileManager.default.contents(atPath: f), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return false }
+    return j["lang"] as? String == "en"
+}
+
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
 let args = CommandLine.arguments
 guard args.count == 3, let js = try? String(contentsOfFile: args[2], encoding: .utf8) else {
     // aberto direto pelo Finder: sozinho ele não fala com o Premiere
-    let a = NSAlert()
-    a.messageText = "Abra pelo Premiere"
-    a.informativeText = "No painel Viny Edits Hub, clique no botão de janela separada, ao lado da versão."
+    let a = NSAlert(), en = savedEnglish()
+    a.messageText = en ? "Open it from Premiere" : "Abra pelo Premiere"
+    a.informativeText = en ? "In the Viny Edits Hub panel, click the separate window button, next to the version."
+                           : "No painel Viny Edits Hub, clique no botão de janela separada, ao lado da versão."
     app.activate(ignoringOtherApps: true); a.runModal(); exit(0)
 }
-let menu = NSMenu()
-func sub(_ t: String, _ items: [(String, Selector, String)]) {
-    let i = NSMenuItem(), m = NSMenu(title: t)
-    items.forEach { m.addItem(withTitle: $0.0, action: $0.1, keyEquivalent: $0.2) }
-    i.submenu = m; menu.addItem(i)
-}
-sub("Viny Edits Hub", [("Ocultar", #selector(NSApplication.hide(_:)), "h"), ("Voltar para o Premiere e fechar", #selector(NSApplication.terminate(_:)), "q")])
-sub("Editar", [("Desfazer", Selector(("undo:")), "z"), ("Cortar", #selector(NSText.cut(_:)), "x"), ("Copiar", #selector(NSText.copy(_:)), "c"),
-               ("Colar", #selector(NSText.paste(_:)), "v"), ("Selecionar tudo", #selector(NSText.selectAll(_:)), "a")])
-sub("Janela", [("Minimizar", #selector(NSWindow.performMiniaturize(_:)), "m"), ("Fechar", #selector(NSWindow.performClose(_:)), "w")])
-app.mainMenu = menu
+buildMenu(savedEnglish())
 let hub = Hub(page: args[1], inject: js)
 app.delegate = hub
 app.run()

@@ -1,10 +1,11 @@
 // Liga o gráfico nativo quando o Premiere abre (botão ao lado do funil do Effect Controls, F9 e
-// curvas no botão direito), sem precisar abrir o Hub. Só Mac; a janela deste serviço não aparece.
+// curvas no botão direito), sem precisar abrir o Hub. A janela deste serviço não aparece.
 (function () {
   'use strict';
-  if (typeof require !== 'function' || process.platform !== 'darwin' || !window.__adobe_cep__) return;
+  if (typeof require !== 'function' || !window.__adobe_cep__) return;
   var fs = require('fs'), path = require('path');
-  var lib = path.join(path.dirname(decodeURIComponent(location.pathname)), '..', 'bin', 'VECurvas_29.bundle');
+  var win = process.platform === 'win32', here = decodeURIComponent(location.pathname).replace(/^\/([A-Za-z]:)/, '$1');   // no Windows vem como /C:/...
+  var lib = path.join(path.dirname(here), '..', 'bin', win ? 'VECurvas_w16.dll' : 'VECurvas_30.bundle');
   if (!fs.existsSync(lib)) return;
   var code = '(function(){try{if(!$.global.veCurvasService)$.global.veCurvasService=new ExternalObject("lib:"+' +
     JSON.stringify(path.resolve(lib)) + ');return String($.global.veCurvasService.natStart())}catch(e){return "erro "+e}})()';

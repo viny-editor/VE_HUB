@@ -134,7 +134,8 @@
   var hub = loadJSON(HUB_FILE, { tab: '' });
 
   // lê ou grava uma opção geral do Hub (hub.json)
-  function hubPref(k, v) { if (v !== undefined) { hub[k] = v; saveJSON(HUB_FILE, hub); } return hub[k]; }
+  // relê antes de gravar: com a janela separada aberta, o painel e ela mexem no mesmo arquivo
+  function hubPref(k, v) { if (v !== undefined) { hub = loadJSON(HUB_FILE, hub); hub[k] = v; saveJSON(HUB_FILE, hub); } return hub[k]; }
 
   function tab(def) { tabs.push(def); }
   // barra fixa no rodapé, visível em todas as abas
@@ -181,7 +182,7 @@
       try { def.init && def.init(def._ui); } catch (e) { def._ui.status(String(e.message || e), 'err'); console.error(e); }
     }
     if (def.show) def.show(def._ui);
-    if (hub.tab !== def.id) { hub.tab = def.id; saveJSON(HUB_FILE, hub); }
+    if (hub.tab !== def.id) hubPref('tab', def.id);
     releaseFocus();
   }
 
@@ -215,6 +216,7 @@
   }
 
   function start() {
+    window.VE.startLang();
     if (window.VE.OUT) return window.VE.showOut();      // o Hub está na janela separada
     var nav = $('hubtabs'), pages = $('pages');
     tabs.forEach(function (def) {
@@ -273,6 +275,7 @@
     if (Date.now() - (hub.updChecked || 0) < 864e5 && !hub.updVersion) return;
     fetch('https://api.github.com/repos/' + GITHUB_REPO + '/releases/latest').then(function (r) { return r.ok ? r.json() : null; })
       .then(function (rel) {
+        hub = loadJSON(HUB_FILE, hub);
         hub.updChecked = Date.now();
         hub.updVersion = rel && newer(rel.tag_name, versionOf()) ? rel.tag_name : '';
         hub.updUrl = rel ? rel.html_url : '';
@@ -316,9 +319,9 @@
   // janela de escolher arquivo ou pasta: { save, dirs, title, start, types, name } → caminho ou ''
   function pick(o) {
     if (UXP) return UXP.pick(o);
-    var d = window.cep && window.cep.fs, res = null;
+    var d = window.cep && window.cep.fs, res = null, title = window.VE.t(o.title);
     try {
-      if (d) res = o.save ? d.showSaveDialogEx(o.title, o.start, o.types || [], o.name || '') : d.showOpenDialogEx(false, !!o.dirs, o.title, o.start, o.types || []);
+      if (d) res = o.save ? d.showSaveDialogEx(title, o.start, o.types || [], o.name || '') : d.showOpenDialogEx(false, !!o.dirs, title, o.start, o.types || []);
     } catch (e) { res = null; }
     var p = res && res.data;
     return Promise.resolve(p && p.length ? String(typeof p === 'string' ? p : p[0]) : '');

@@ -19,6 +19,7 @@
 #include <vector>
 #include "es.h"
 #include "keyframes.h"
+#include "lang.h"
 #include "overlay.h"
 
 namespace {
@@ -60,13 +61,13 @@ void push(const std::string& e) {
     events += e + "\n";
 }
 
-struct Preset { const char* name; std::array<double, 4> c; };
+struct Preset { const char* pt; const char* en; std::array<double, 4> c; const char* name() const { return tr(pt, en); } };
 const Preset presets[] = {                          // valores padrão de easing (easings.net)
-    {"Sine", {0.37, 0, 0.63, 1}},         {"Quad", {0.45, 0, 0.55, 1}},      {"Cubic", {0.65, 0, 0.35, 1}},
-    {"Expo", {0.87, 0, 0.13, 1}},         {"Ease in", {0.32, 0, 0.67, 0}},   {"Ease in forte", {0.7, 0, 0.84, 0}},
-    {"Ease out", {0.33, 1, 0.68, 1}},     {"Ease out forte", {0.16, 1, 0.3, 1}},
-    {"Passa no fim", {0.34, 1.56, 0.64, 1}}, {"Recua no começo", {0.36, 0, 0.66, -0.56}},
-    {"Recua e passa", {0.68, -0.6, 0.32, 1.6}},
+    {"Sine", "Sine", {0.37, 0, 0.63, 1}},         {"Quad", "Quad", {0.45, 0, 0.55, 1}},      {"Cubic", "Cubic", {0.65, 0, 0.35, 1}},
+    {"Expo", "Expo", {0.87, 0, 0.13, 1}},         {"Ease in", "Ease in", {0.32, 0, 0.67, 0}},   {"Ease in forte", "Strong ease in", {0.7, 0, 0.84, 0}},
+    {"Ease out", "Ease out", {0.33, 1, 0.68, 1}},     {"Ease out forte", "Strong ease out", {0.16, 1, 0.3, 1}},
+    {"Passa no fim", "Overshoot", {0.34, 1.56, 0.64, 1}}, {"Recua no começo", "Anticipate", {0.36, 0, 0.66, -0.56}},
+    {"Recua e passa", "Anticipate and overshoot", {0.68, -0.6, 0.32, 1.6}},
 };
 
 NSColor* rgb(int hex, double alpha = 1) {
@@ -342,7 +343,7 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     }
     if (!enabled) return "–";
     if (editing == f) return typed + "|";
-    if (mixed) return "vários";
+    if (mixed) return tr("vários", "mixed");
     if (f % 2 == 0) return number(first, 1) + "%";
     return number(first, std::fabs(first) >= 100 ? 0 : 1) + " " + data.unit + "/s";
 }
@@ -361,7 +362,7 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
         if (!sides[f / 2]) continue;
         if (f % 2 == 0) {
             if (f == 2 && sides[0]) { if (narrow) { x = 6; y += 18; } else x += 9; }
-            const std::string name = f ? "Saída" : "Entrada";
+            const std::string name = f ? tr("Saída", "Out") : tr("Entrada", "In");
             labels.push_back({NSMakePoint(x, y + 2), name});
             x += textWidth(name, 10) + 5;
         }
@@ -369,7 +370,8 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
         Item item;
         item.label = [self fieldText:f enabled:enabled];
         item.action = "value";
-        item.hint = f % 2 ? "Velocidade: clique, digite e aperte Enter" : "Influência: clique, digite e aperte Enter";
+        item.hint = f % 2 ? tr("Velocidade: clique, digite e aperte Enter", "Speed: click, type and press Enter")
+                          : tr("Influência: clique, digite e aperte Enter", "Influence: click, type and press Enter");
         item.field = f;
         item.enabled = enabled;
         item.on = editing == f;
@@ -399,7 +401,7 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     close.rect = NSMakeRect(W - 24, 4, 19, 19);
     close.label = "×";
     close.action = "close";
-    close.hint = "Fecha o gráfico";
+    close.hint = tr("Fecha o gráfico", "Closes the graph");
     items.push_back(close);
     for (size_t i = 0; i < data.names.size(); i++) {
         const double w = textWidth(data.names[i], 11) + 18;
@@ -431,23 +433,23 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     wideLayout = wide;
     if (!wide && compact(pad, true) > W - 12) pad = 8;
     presetsInMenu = !wide && compact(pad, true) > W - 12;
-    button("Easy ease", "easy", "Suaviza a chegada e a saída");
-    button("Ease in", "in", "Desacelera ao chegar no keyframe");
-    button("Ease out", "out", "Acelera ao sair do keyframe");
-    button("Linear", "linear", "Velocidade constante");
-    button("Hold", "hold", "Segura o valor até o próximo keyframe");
+    button("Easy ease", "easy", tr("Suaviza a chegada e a saída", "Eases in and out of the keyframe"));
+    button("Ease in", "in", tr("Desacelera ao chegar no keyframe", "Slows down into the keyframe"));
+    button("Ease out", "out", tr("Acelera ao sair do keyframe", "Speeds up out of the keyframe"));
+    button("Linear", "linear", tr("Velocidade constante", "Constant speed"));
+    button("Hold", "hold", tr("Segura o valor até o próximo keyframe", "Holds the value until the next keyframe"));
     x += 7;
     if (wide) {
-        button("Join", "join", "Une as alças: mesma velocidade nos dois lados").on = join;
-        button("Snap", "snap", "Alças grudam na horizontal e em 33%").on = snap;
-        button("Fit", "fit", "Mostra a animação inteira (role o mouse para zoom)").on = !zoomed;
+        button("Join", "join", tr("Une as alças: mesma velocidade nos dois lados", "Joins the handles: same speed on both sides")).on = join;
+        button("Snap", "snap", tr("Alças grudam na horizontal e em 33%", "Handles snap to horizontal and to 33%")).on = snap;
+        button("Fit", "fit", tr("Mostra a animação inteira (role o mouse para zoom)", "Shows the whole animation (scroll to zoom)")).on = !zoomed;
         x += 7;
-        button("Copy ease", "copy", "Copia a curva do trecho");
-        button("Paste ease", "paste", "Cola a curva no trecho").enabled = hasCopy;
+        button("Copy ease", "copy", tr("Copia a curva do trecho", "Copies the curve of this section"));
+        button("Paste ease", "paste", tr("Cola a curva no trecho", "Pastes the curve on this section")).enabled = hasCopy;
         x += 7;
     }
-    if (!presetsInMenu) button("Presets", "presets", "Mostra ou esconde as curvas prontas").on = showPresets;
-    if (!wide || nativeAction) button("⋯", "more", wide ? "Value graph e Speed graph" : "Join, Snap, Fit, copiar e colar a curva");
+    if (!presetsInMenu) button("Presets", "presets", tr("Mostra ou esconde as curvas prontas", "Shows or hides the ready-made curves")).on = showPresets;
+    if (!wide || nativeAction) button("⋯", "more", wide ? tr("Value graph e Speed graph", "Value graph and Speed graph") : tr("Join, Snap, Fit, copiar e colar a curva", "Join, Snap, Fit, copy and paste the curve"));
     if (showPresets && H > 300) {
         x = 6; y += 23;
         const int builtin = (int)(sizeof presets / sizeof *presets);
@@ -459,10 +461,10 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
         const double side = std::max(22.0, std::min(34.0, std::floor((W - 12 - 3 * (count - 1)) / count)));
         const double tall = side >= 30 ? 26 : 22;
         for (int i = 0; i < builtin; i++)
-            if (inside(presets[i].c)) add("", "preset", side, tall, presets[i].name).preset = i;
+            if (inside(presets[i].c)) add("", "preset", side, tall, presets[i].name()).preset = i;
         for (int i = 0; i < (int)data.saved.size(); i++)
-            if (inside(data.saved[i].c)) add("", "preset", side, tall, data.saved[i].name + " (botão direito: apagar, exportar)").saved = i;
-        add("+", "save", side, tall, "Salva a curva · botão direito: importar e exportar");
+            if (inside(data.saved[i].c)) add("", "preset", side, tall, data.saved[i].name + tr(" (botão direito: apagar, exportar)", " (right-click: delete, export)")).saved = i;
+        add("+", "save", side, tall, tr("Salva a curva · botão direito: importar e exportar", "Saves the curve · right-click: import and export"));
         y += tall + 3;
     } else {
         y += 23;
@@ -701,7 +703,7 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     for (const auto& l : labels) [self text:l.second at:l.first size:10 color:rgb(kDim)];
     const bool free = [self shown].empty();
     std::string message = !hover.empty() && !menuOpen ? hover : data.note;
-    if (message.empty() && free) message = "Arraste uma alça, ou faça uma caixa em volta dos keyframes.";
+    if (message.empty() && free) message = tr("Arraste uma alça, ou faça uma caixa em volta dos keyframes.", "Drag a handle, or draw a box around the keyframes.");
     if (!message.empty()) {
         if (free) {
             [self text:message at:NSMakePoint(6, valuesTop + 3) size:10 color:rgb(kDim)];
@@ -748,7 +750,7 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
         bool in = c.hasIn && c.key > 0;
         const bool out = c.hasOut && c.key < (int)data.keys.size() - 1;
         if (in && !out && data.keys[c.key].mode == 4) {
-            data.note = "O keyframe de chegada está em Hold: só a saída muda.";
+            data.note = tr("O keyframe de chegada está em Hold: só a saída muda.", "The arriving keyframe is on Hold: only the out side changes.");
             in = false;
         }
         if (!in && !out) continue;
@@ -829,7 +831,7 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     } else if (action == "copy") {
         copied = [self easeOf:s];
         hasCopy = true;
-        data.note = "Curva do trecho copiada.";
+        data.note = tr("Curva do trecho copiada.", "Curve of this section copied.");
     } else if (action == "paste" && hasCopy) {
         [self applyEase:copied segments:[self targets]];
     } else if (action == "presets") {
@@ -902,7 +904,7 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     [self stopEditing];
     if (f < 0 || text.empty()) return;
     double v = 0;
-    if (!readNumber(text, v)) { data.note = "Número inválido."; return; }
+    if (!readNumber(text, v)) { data.note = tr("Número inválido.", "Invalid number."); return; }
     const bool in = f < 2, influence = f % 2 == 0;
     std::vector<Change> changes;
     for (int k : [self shown]) {
@@ -927,9 +929,9 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
 - (void)openMenu:(NSPoint)p saved:(int)saved {
     [self stopEditing];
     menuRows.clear();
-    if (saved >= 0) [self row:"Apagar \"" + data.saved[saved].name + "\"" action:"del " + std::to_string(data.saved[saved].index)];
-    [self row:"Exportar curvas salvas…" action:"export"];
-    [self row:"Importar curvas…" action:"import"];
+    if (saved >= 0) [self row:tr("Apagar \"", "Delete \"") + data.saved[saved].name + "\"" action:"del " + std::to_string(data.saved[saved].index)];
+    [self row:tr("Exportar curvas salvas…", "Export saved curves…") action:"export"];
+    [self row:tr("Importar curvas…", "Import curves…") action:"import"];
     [self showMenu:p];
 }
 - (void)openMore:(NSPoint)p {
@@ -1240,6 +1242,7 @@ void place() {
         alive = CFAbsoluteTimeGetCurrent() - lastContact < 4;
     }
     if (!alive) { close(); return; }          // o painel fechou ou travou: o gráfico some
+    lang::refresh();
     [view adopt];
     NSWindow* owner = nil;
     NSRect rect;

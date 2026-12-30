@@ -210,6 +210,11 @@ button, input, select { letter-spacing: 0 !important; }
 .ib.top { width: 24px; height: 24px; padding: 4px; color: var(--muted); }
 .ib.top svg { width: 16px; height: 16px; }
 .ib.top[hidden] { display: none; }
+/* idioma: PT | EN */
+.langsw { display: flex; padding: 2px; border: 1px solid var(--line); border-radius: 7px; background: transparent; cursor: pointer; flex-shrink: 0; }
+.langsw b { padding: 2px 6px; border-radius: 5px; font: 600 10px var(--mono); letter-spacing: 0; color: var(--dim); }
+.langsw b.on { background: var(--red-soft); color: #fff; }
+.langsw:hover b:not(.on) { color: #fff; }
 .ib.top.on { color: var(--red-hi); background: var(--red-soft); }
 .ib.top.back svg { transform: rotate(180deg); }
 .is-out .hubtabs, .is-out .pages, .is-out #dock, .is-out .status { display: none; }
@@ -227,13 +232,14 @@ button, input, select { letter-spacing: 0 !important; }
 
 /* ---------- PAINEL BAIXO: título e abas numa linha, ferramentas noutra, rodapé some ---------- */
 @media (max-height: 470px) {
-  body { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-rows: 28px minmax(0, 1fr) auto; }
+  body { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; grid-template-rows: 28px minmax(0, 1fr) auto; }
   .chrome { display: contents; }
   .brand { font-size: 0; gap: 0; padding: 0 2px 0 9px; align-self: center; }
   .chrome .ver, .chrome .spacer, .status { display: none; }
   .ib.top { align-self: center; margin-right: 4px; }
+  .langsw { align-self: center; margin-right: 4px; grid-row: 1; grid-column: 3; } .langsw b:not(.on) { display: none; }
   .hubtabs { grid-row: 1; grid-column: 2; padding: 2px 4px; border: 0; }
-  #pin { grid-row: 1; grid-column: 3; } #popout { grid-row: 1; grid-column: 4; }
+  #pin { grid-row: 1; grid-column: 4; } #popout { grid-row: 1; grid-column: 5; }
   .hubtabs button { height: 24px; }
   .pages, .outbox { grid-row: 2; grid-column: 1 / -1; border-top: 1px solid var(--line); }
   #dock { grid-row: 3; grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; padding: 1px 6px; }
