@@ -73,7 +73,9 @@ Both download buttons give you the same file: one `.zxp` for both systems. The v
 
 ## Install
 
-**Option A: ZXP (Mac and Windows).** [Download `VE_HUB-1.28.1.zxp`](https://github.com/viny-editor/VE_HUB/releases/download/v1.28.1/VE_HUB-1.28.1.zxp), drag it into [ZXP Installer](https://aescripts.com/learn/zxp-installer/) and restart Premiere. The panel is in **Window › Extensions › Viny Edits Hub**.
+**Option A: ZXP (Mac and Windows).** [Download `VE_HUB-1.28.1.zxp`](https://github.com/viny-editor/VE_HUB/releases/download/v1.28.1/VE_HUB-1.28.1.zxp), open it with the free [aescripts ZXP/UXP Installer](https://aescripts.com/learn/post/zxp-installer) and restart Premiere. The panel is in **Window › Extensions › Viny Edits Hub**. Needs Premiere Pro 2022 or newer.
+
+> **"Installation failed because the extension is not compatible with the installed applications"?** You are using a different app: the red ZXPInstaller from zxpinstaller.com. It has not been updated since 2021 and does not recognise newer Premiere versions. Use the [aescripts installer](https://aescripts.com/learn/post/zxp-installer) instead.
 
 **Option B: development (Mac).** Run `git clone https://github.com/viny-editor/VE_HUB.git` and then, inside the folder (if you download the ZIP from GitHub instead, remove the quarantine from the programs in `bin/` with `xattr -dr com.apple.quarantine .`):
 

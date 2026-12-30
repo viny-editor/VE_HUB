@@ -59,7 +59,9 @@ Hub de ferramentas para o Adobe Premiere Pro, no macOS e no Windows (experimenta
 
 ## Instalar
 
-**Opção A: ZXP.** [Baixe o `VE_HUB-1.28.1.zxp`](https://github.com/viny-editor/VE_HUB/releases/download/v1.28.1/VE_HUB-1.28.1.zxp), arraste para o [ZXP Installer](https://aescripts.com/learn/zxp-installer/) e reabra o Premiere. O painel fica em **Janela › Extensões › Viny Edits Hub**.
+**Opção A: ZXP.** [Baixe o `VE_HUB-1.28.1.zxp`](https://github.com/viny-editor/VE_HUB/releases/download/v1.28.1/VE_HUB-1.28.1.zxp), abra com o [ZXP/UXP Installer da aescripts](https://aescripts.com/learn/post/zxp-installer), que é gratuito, e reabra o Premiere. O painel fica em **Janela › Extensões › Viny Edits Hub**. Precisa do Premiere Pro 2022 ou mais novo.
+
+> **Apareceu "Installation failed because the extension is not compatible with the installed applications"?** Você está usando outro programa: o ZXPInstaller vermelho, do site zxpinstaller.com. Ele não é atualizado desde 2021 e não reconhece as versões novas do Premiere. Use o [instalador da aescripts](https://aescripts.com/learn/post/zxp-installer).
 
 **Opção B: desenvolvimento.** Baixe com `git clone https://github.com/viny-editor/VE_HUB.git` e rode dentro da pasta (quem baixar o ZIP do GitHub precisa tirar a quarentena dos programas de `bin/`, com `xattr -dr com.apple.quarantine .`):
 
