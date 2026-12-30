@@ -5,7 +5,7 @@
   if (typeof require !== 'function' || !window.__adobe_cep__) return;
   var fs = require('fs'), path = require('path');
   var win = process.platform === 'win32', here = decodeURIComponent(location.pathname).replace(/^\/([A-Za-z]:)/, '$1');   // no Windows vem como /C:/...
-  var lib = path.join(path.dirname(here), '..', 'bin', win ? 'VECurvas_w16.dll' : 'VECurvas_30.bundle');
+  var lib = path.join(path.dirname(here), '..', 'bin', win ? 'VECurvas_w16.dll' : 'VECurvas_31.bundle');
   if (!fs.existsSync(lib)) return;
   var code = '(function(){try{if(!$.global.veCurvasService)$.global.veCurvasService=new ExternalObject("lib:"+' +
     JSON.stringify(path.resolve(lib)) + ');return String($.global.veCurvasService.natStart())}catch(e){return "erro "+e}})()';

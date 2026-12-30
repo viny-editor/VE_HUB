@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="7.0" ExtensionBundleId="com.vinyedits.vehub" ExtensionBundleVersion="1.28.0" ExtensionBundleName="Viny Edits Hub"
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.vinyedits.vehub" ExtensionBundleVersion="1.28.1" ExtensionBundleName="Viny Edits Hub"
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
-    <Extension Id="com.vinyedits.vehub.panel" Version="1.28.0" />
-    <Extension Id="com.vinyedits.vehub.service" Version="1.28.0" />
+    <Extension Id="com.vinyedits.vehub.panel" Version="1.28.1" />
+    <Extension Id="com.vinyedits.vehub.service" Version="1.28.1" />
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList>

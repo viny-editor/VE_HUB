@@ -10,7 +10,8 @@ inline NSString* __strong& file() {
     static NSString* __strong path = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/VE_HUB/hub.json"];
     return path;
 }
-// relê o arquivo só quando ele mudou; true quando o idioma trocou
+// relê o arquivo só quando ele mudou; true quando o idioma trocou nesta chamada (o gráfico, o modo
+// nativo e a marcação chamam: para saber se já redesenhou, cada um compara com o que mostrou)
 inline bool refresh() {
     static timespec stamp{0, 0};
     struct stat st;

@@ -186,6 +186,9 @@ Para usar um `mlx-whisper` que já existe, grave `{"python": "/caminho/do/venv/b
 
 AUTOCUT: corta só as tracks selecionadas ou todas; **DESFAZER AUTOCUT** volta o último corte usando o desfazer do Premiere (só enquanto o painel estiver aberto). Faixas de legenda não são cortadas.
 
+Novidades da 1.28.1:
+- Mac: o gráfico acompanha o **PT | EN** na hora também com a marcação no Program Monitor aberta.
+
 Novidades da 1.28:
 - **CURVAS** no Windows igual ao Mac: ease nativo com Ctrl+Z, gráfico sobre os keyframes do Effect Controls, botão ao lado do funil, F9 e curvas no botão direito. Testado no Premiere 27.0.1; se a biblioteca não reconhecer a sua versão do Premiere, a curva é escrita quadro a quadro, como antes.
 - **PT | EN** no topo do Hub troca os textos entre português e inglês, no Mac e no Windows. O gráfico, o botão e o menu dele acompanham; no Mac, também a marcação no Program Monitor e a janela separada.

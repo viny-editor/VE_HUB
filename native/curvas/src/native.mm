@@ -35,7 +35,7 @@ struct Shown {
     std::vector<double> sIn, sOut;
 };
 
-bool started = false, graphOn = false, busy = false, force = false;
+bool started = false, graphOn = false, busy = false, force = false, shownEnglish = false;
 NSTimer* timer = nil;
 VEButtonPanel* buttonPanel = nil;
 VEButtonView* buttonView = nil;
@@ -580,7 +580,9 @@ void hideAll() {
 
 void tick() {
     if (!started || busy) return;
-    if (lang::refresh()) {                      // trocaram PT | EN no Hub
+    lang::refresh();
+    if (shownEnglish != lang::english()) {      // trocaram PT | EN no Hub (quem releu pode ter sido a marcação do monitor)
+        shownEnglish = lang::english();
         note.clear();
         ovl::forget();
         buttonView.toolTip = @(tr("Curvas VE_HUB", "VE_HUB curves"));
@@ -682,6 +684,7 @@ void start() {
     menuTarget = [VEMenuTarget new];
     menuAdded = [NSMutableArray array];
     lang::refresh();
+    shownEnglish = lang::english();
     loadPrefs();
 
     buttonPanel = [[VEButtonPanel alloc] initWithContentRect:NSMakeRect(0, 0, 22, 22)

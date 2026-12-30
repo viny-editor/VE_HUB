@@ -8,7 +8,7 @@
   'use strict';
   var DEMO = VE.DEMO, path = VE.node.path;
   var ui, r, prefs, PREFS_FILE, MEM_FILE, busy = false, info = null, drag = null, sel = 0;
-  var LIB = VE.WIN ? 'VECurvas_w16.dll' : 'VECurvas_30.bundle', UNDO = VE.WIN ? 'Ctrl+Z' : '⌘Z';
+  var LIB = VE.WIN ? 'VECurvas_w16.dll' : 'VECurvas_31.bundle', UNDO = VE.WIN ? 'Ctrl+Z' : '⌘Z';
   var native = null;   // null: ainda não testou; depois, a promessa do teste
 
   var PAD = 0.24;   // folga acima e abaixo para curvas que passam do ponto

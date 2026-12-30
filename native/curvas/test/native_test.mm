@@ -37,6 +37,12 @@ int main() {
         check(note == "Curve deleted: Graph 1", "apagar: " + note);
         choose(@"pt");
         check([buttonView.toolTip isEqual:@"Curvas VE_HUB"] && note.empty(), "volta para português e limpa o aviso antigo");
+        // a marcação do monitor também relê o idioma: quem chega primeiro não pode esconder a troca do gráfico
+        [@"{\"lang\": \"en\"}" writeToFile:lang::file() atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        lang::refresh();
+        spin(0.4);
+        check([buttonView.toolTip isEqual:@"VE_HUB curves"], "acompanha a troca mesmo com a marcação do monitor aberta");
+        choose(@"pt");
         keepCurve(c);
         check(note == "Curva salva: Gráfico 1", "salvar curva em português: " + note);
         stop();

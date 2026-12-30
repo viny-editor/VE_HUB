@@ -124,6 +124,9 @@ AUTOCUT: cuts only the selected tracks or all of them; **DESFAZER AUTOCUT** reve
 
 ## What's new
 
+**1.28.1**
+- Mac: the graph now follows **PT | EN** right away when marking on the Program Monitor is also open.
+
 **1.28**
 - **CURVAS** on Windows, same as on Mac: native ease with Ctrl+Z, the graph over the Effect Controls keyframes, the button next to the funnel, F9 and the right-click curves. Tested on Premiere 27.0.1; if the library does not recognise your Premiere version, curves are written frame by frame, as before.
 - **PT | EN** at the top of the Hub switches the panel between Portuguese and English. The graph, its button and its menu follow it, and so do marking on the Program Monitor and the detached window on Mac.
