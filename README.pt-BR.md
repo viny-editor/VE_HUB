@@ -4,7 +4,7 @@
 
 Hub de ferramentas para o Adobe Premiere Pro, no macOS e no Windows (experimental). Um painel só, com abas, no visual retrô da Viny Edits. Em português ou inglês: troque em **PT | EN**, no topo.
 
-<a href="https://github.com/viny-editor/VE_HUB/releases/download/v1.28.1/VE_HUB-1.28.1.zxp"><img src="docs/img/baixar.svg" alt="Baixar o instalador (.zxp)" width="360" height="72"></a>
+<a href="https://github.com/viny-editor/VE_HUB/releases/download/v1.29.0/VE_HUB-1.29.0.zxp"><img src="docs/img/baixar.svg" alt="Baixar o instalador (.zxp)" width="360" height="72"></a>
 
 **[Guia com fotos: o que cada função faz](https://viny-editor.github.io/VE_HUB/pt-br.html)**
 
@@ -71,7 +71,7 @@ Hub de ferramentas para o Adobe Premiere Pro, no macOS e no Windows (experimenta
 
 ## Instalar
 
-**Opção A: ZXP.** [Baixe o `VE_HUB-1.28.1.zxp`](https://github.com/viny-editor/VE_HUB/releases/download/v1.28.1/VE_HUB-1.28.1.zxp), abra com o [ZXP/UXP Installer da aescripts](https://aescripts.com/learn/post/zxp-installer), que é gratuito, e reabra o Premiere. O painel fica em **Janela › Extensões › Viny Edits Hub**. Precisa do Premiere Pro 2022 ou mais novo.
+**Opção A: ZXP.** [Baixe o `VE_HUB-1.29.0.zxp`](https://github.com/viny-editor/VE_HUB/releases/download/v1.29.0/VE_HUB-1.29.0.zxp), abra com o [ZXP/UXP Installer da aescripts](https://aescripts.com/learn/post/zxp-installer), que é gratuito, e reabra o Premiere. O painel fica em **Janela › Extensões › Viny Edits Hub**. Precisa do Premiere Pro 2022 ou mais novo.
 
 > **Apareceu "Installation failed because the extension is not compatible with the installed applications"?** Você está usando outro programa: o ZXPInstaller vermelho, do site zxpinstaller.com. Ele não é atualizado desde 2021 e não reconhece as versões novas do Premiere. Use o [instalador da aescripts](https://aescripts.com/learn/post/zxp-installer).
 
