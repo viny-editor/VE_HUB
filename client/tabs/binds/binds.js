@@ -250,6 +250,7 @@
 
   // byKey: veio de um atalho, com o olho no Premiere → o erro também aparece flutuando sobre ele
   function toast(m) { sendKeys('TOAST ' + Buffer.from(VE.t(m), 'utf8').toString('base64')); }
+  VE.toast = toast;
   async function run(c, at, byKey) {
     if (busy) { if (byKey) toast('Calma: ainda estou aplicando o anterior.'); return; }
     var li = rowOf(c);

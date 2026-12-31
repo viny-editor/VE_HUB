@@ -8,7 +8,7 @@
   'use strict';
   var DEMO = VE.DEMO, path = VE.node.path;
   var ui, r, prefs, PREFS_FILE, MEM_FILE, busy = false, info = null, drag = null, sel = 0;
-  var LIB = VE.WIN ? 'VECurvas_w16.dll' : 'VECurvas_31.bundle', UNDO = VE.WIN ? 'Ctrl+Z' : '⌘Z';
+  var LIB = VE.WIN ? 'VECurvas_w16.dll' : 'VECurvas_37.bundle', UNDO = VE.WIN ? 'Ctrl+Z' : '⌘Z';
   var native = null;   // null: ainda não testou; depois, a promessa do teste
 
   var PAD = 0.24;   // folga acima e abaixo para curvas que passam do ponto
@@ -57,7 +57,7 @@
       '<div class="cv-presets" data-r="presets"></div>' +
       '<div class="row2"><button class="btn save" data-r="keep" title="Salvar curva — Guarda o desenho atual para usar de novo">Salvar curva</button>' +
         '<button class="btn save" data-r="reset" title="Recomeçar — Volta para a curva Suave">Recomeçar</button></div>' +
-      '<div class="row2"><button class="btn red save" data-r="apply">Aplicar curva</button>' +
+      '<div class="row2 cv-go"><button class="btn red save" data-r="apply">Aplicar curva</button>' +
         '<button class="btn save" data-r="remove" title="Tirar curva — Deixa só os seus keyframes, com movimento linear">Tirar curva</button></div>' +
       '<div class="row2" data-r="graphrow" hidden><button class="btn save" data-r="graph" title="Gráfico — Mostra a curva do trecho sobre o Effect Controls, para arrastar as alças ali">Gráfico no Effect Controls</button></div>' +
       '<div data-r="graphs" hidden style="display:flex;gap:14px;align-items:center;justify-content:center;font-size:11px" ' +
@@ -113,7 +113,9 @@
     return (p[side + 'y'] - p.y) / dx;
   }
   // onde cada alça e cada ponto aparecem no gráfico escolhido
-  function handlePos(p, side) { return speedView() ? [p[side + 'x'], slope(p, side)] : [p[side + 'x'], p[side + 'y']]; }
+  // na velocidade a alça anda metade da influência, como no After Effects: 100% é o meio do trecho,
+  // e nenhum lado passa para o outro
+  function handlePos(p, side) { return speedView() ? [(p.x + p[side + 'x']) / 2, slope(p, side)] : [p[side + 'x'], p[side + 'y']]; }
   function pointPos(p) {
     if (!speedView()) return [p.x, p.y];
     // as pontas só têm um lado: sem isto a conta dava NaN e o braço delas não era desenhado
@@ -251,7 +253,7 @@
     var i = pointAt(px);
     if (i < 0) handles().forEach(function (h) { var d = near(h.at, px); if (d < dist) { dist = d; best = h; } });
     if (i >= 0) { sel = i; drag = { i: i, side: 'p' }; }
-    else if (best) drag = { i: best.i, side: best.side };
+    else if (best) drag = { i: best.i, side: best.side, at: px };
     else if (u[0] > 0.02 && u[0] < 0.98) {
       sel = speedView() ? splitPoint(u[0]) : addPoint(u);
       drag = { i: sel, side: 'p', fresh: speedView() };
@@ -262,8 +264,20 @@
     draw();
   }
 
+  // as duas alças do trecho no meio, uma sobre a outra: o lado para onde ele puxa diz qual é
+  function sideOf(px) {
+    var out = drag.side === 'o', dx = px[0] - drag.at[0];
+    if (!dx) return;
+    drag.at = null;
+    if (!speedView() || (dx > 0) !== out) return;
+    var hs = handles(), mine = hs.filter(function (h) { return h.i === drag.i && h.side === drag.side; })[0];
+    var twin = hs.filter(function (h) { return h.i === drag.i + (out ? 1 : -1) && h.side !== drag.side; })[0];
+    if (mine && twin && near(twin.at, XY(mine.at[0], mine.at[1])) < 6) drag = { i: twin.i, side: twin.side };
+  }
+
   function move(e) {
     if (!drag) return;
+    if (drag.at) sideOf(pointer(e));
     var u = toCurve(pointer(e)), P = prefs.points, p = P[drag.i], sp = speedView();
     var x = clamp(u[0], 0, 1), y = sp ? clamp(u[1], -15, 15) : clamp(u[1], YMIN, YMAX);
     if (drag.side === 'p') {
@@ -275,9 +289,10 @@
         p.iy = p.y - y * (p.x - p.ix); p.oy = p.y + y * (p.ox - p.x);
       }
     } else if (sp) {
-      // horizontal: influência; vertical: velocidade
+      // horizontal: influência (a alça mostra metade dela); vertical: velocidade
       var gap = drag.side === 'o' ? P[drag.i + 1].x - p.x : p.x - P[drag.i - 1].x;
-      var len = clamp(drag.side === 'o' ? x - p.x : p.x - x, 0.02 * gap, gap);
+      var len = clamp(2 * (drag.side === 'o' ? x - p.x : p.x - x), 0.02 * gap, gap);
+      if (Math.abs(XY(0, y)[1] - XY(0, 0)[1]) < 12 && !e.metaKey && !e.ctrlKey) y = 0;   // gruda no zero, como no gráfico
       p[drag.side + 'x'] = p.x + (drag.side === 'o' ? len : -len);
       p[drag.side + 'y'] = p.y + y * (p[drag.side + 'x'] - p.x);
       if (e.altKey) p.smooth = false;
@@ -320,9 +335,12 @@
   function originals(p, mem) {
     var saved = mem[memKey(p)];
     if (saved && saved.length >= 2 && saved.every(function (t) { return p.keys.some(function (k) { return Math.abs(k.t - t) < 0.002; }); })) {
-      return p.keys.filter(function (k) { return saved.some(function (t) { return Math.abs(k.t - t) < 0.002; }); });
+      // para cada guardado, só o mais perto: a curva pode ter criado outro a menos de 2 ms dele
+      var near = saved.map(function (t) { return p.keys.reduce(function (a, k) { return Math.abs(k.t - t) < Math.abs(a.t - t) ? k : a; }); });
+      return p.keys.filter(function (k) { return near.indexOf(k) >= 0; });
     }
-    return p.keys;
+    var ready = PRESETS.map(function (c) { return c[2]; }).concat(prefs.saved.map(function (c) { return c.points; }));
+    return VECurvasNative.strip(p.keys, ready);
   }
 
   async function read(quiet) {

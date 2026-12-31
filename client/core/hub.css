@@ -152,7 +152,7 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 .kind.cb { color: #7fe0c0; }
 .overlay { position: absolute; inset: 0; background: rgba(3, 6, 15, .78); display: flex; align-items: flex-start; justify-content: center;
   padding: 10px; z-index: 20; }
-.page { position: relative; }
+.pages { position: relative; }   /* e não .page: ela rola, e a janelinha rolaria junto */
 .pal { width: 100%; max-width: 460px; max-height: 100%; display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
 .pal .field { margin: 8px; width: auto; }
 .pal-list { list-style: none; margin: 0; padding: 0 8px; overflow-y: auto; flex: 1; min-height: 0; }

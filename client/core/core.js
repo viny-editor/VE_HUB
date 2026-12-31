@@ -10,6 +10,8 @@
  *     show: function (ui) {}  // opcional: roda sempre que a aba é aberta
  *   });
  *
+ * VE.tool({...}) recebe o mesmo, mas a ferramenta aparece como um botão dentro da aba TOOLS.
+ *
  * ui.status(msg, 'ok'|'err'|'work')  mensagem da aba
  * ui.badge('12')                     contador ao lado do nome da aba
  */
@@ -31,6 +33,24 @@
     EXT_DIR = UXP ? UXP.ext : node.path.resolve(node.path.dirname(decodeURIComponent(location.pathname).replace(/^\/([A-Za-z]:)/, '$1')), '..');
     HOME = node.os.homedir();
   }
+
+  // No CEP o setTimeout e o setInterval da página são os do Node e sobrevivem ao recarregar: a página antiga
+  // seguia trabalhando escondida, e cada recarga (janela separada, duplo clique na versão) somava mais uma. Aqui param todos quando a página sai.
+  if (cep && !DEMO && !UXP && !window.VE_APP) (function () {
+    var live = new Set(), gone = false, stop = window.clearTimeout;
+    ['setTimeout', 'setInterval'].forEach(function (name) {
+      var start = window[name];
+      window[name] = function (fn, ms) {
+        if (gone) return 0;
+        var args = [].slice.call(arguments, 2);
+        var id = start(function () { if (name === 'setTimeout') live.delete(id); fn.apply(null, args); }, ms);
+        live.add(id);
+        return id;
+      };
+    });
+    window.clearTimeout = window.clearInterval = function (id) { live.delete(id); stop(id); };
+    window.addEventListener('unload', function () { gone = true; live.forEach(function (id) { stop(id); }); live.clear(); });
+  })();
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function esc(t) {
@@ -89,6 +109,17 @@
       try { return JSON.parse(out); } catch (e) { return { ok: false, error: out || 'Sem resposta do Premiere.' }; }
     });
   }
+  // caminho do projeto aberto. Várias abas conferem de tempos em tempos: uma pergunta ao Premiere serve para todas
+  var proj = { at: 0, path: '', wait: null };
+  function project() {
+    if (proj.wait) return proj.wait;
+    if (Date.now() - proj.at < 3500) return Promise.resolve(proj.path);
+    proj.wait = jsx('vh_projectPath()').then(function (p) {
+      proj = { at: Date.now(), path: /^EvalScript/.test(p) ? '' : String(p || ''), wait: null };
+      return proj.path;
+    });
+    return proj.wait;
+  }
   // roda um programa do sistema (sem shell)
   function run(file, args, opts) {
     return new Promise(function (res, rej) {
@@ -138,6 +169,9 @@
   function hubPref(k, v) { if (v !== undefined) { hub = loadJSON(HUB_FILE, hub); hub[k] = v; saveJSON(HUB_FILE, hub); } return hub[k]; }
 
   function tab(def) { tabs.push(def); }
+  // ferramentas que moram na aba TOOLS (ex.: Parent e Track): quem desenha é o tools.js
+  var tools = [];
+  function tool(def) { tools.push(def); }
   // barra fixa no rodapé, visível em todas as abas
   var docks = [];
   function dock(def) { docks.push(def); }
@@ -164,6 +198,7 @@
         s.className = 'msg' + (kind ? ' ' + kind : '');
       },
       badge: function (text) { btn.querySelector('b').textContent = text ? '[' + text + ']' : ''; },
+      tone: function (t) { btn.classList.toggle('tone-on', t === 'on'); btn.classList.toggle('tone-bad', t === 'bad'); },      // bolinha no nome da aba (painel baixo)
       foot: function (text) { if (current === def.id) $('foot').textContent = text || ''; def._foot = text || ''; }
     };
   }
@@ -400,8 +435,8 @@
     openURL: openURL, reveal: reveal, clipboardText: clipboardText, zip: zip, unzip: unzip, copyDir: copyDir,
     DEMO: DEMO, node: node, EXT_DIR: EXT_DIR, HOME: HOME,
     pad: pad, esc: esc, sleep: sleep, dataDir: dataDir, loadJSON: loadJSON, saveJSON: saveJSON,
-    jsx: jsx, call: call, run: run, releaseFocus: releaseFocus, askName: askName,
-    tab: tab, open: open, start: start, hub: hubPref,
+    jsx: jsx, call: call, project: project, run: run, releaseFocus: releaseFocus, askName: askName,
+    tab: tab, tool: tool, tools: tools, makeUI: makeUI, open: open, start: start, hub: hubPref,
     // endereço de um arquivo do disco para usar em imagem ou áudio
     fileURL: fileURL
   };

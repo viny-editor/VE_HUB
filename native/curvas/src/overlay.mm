@@ -21,6 +21,7 @@
 #include "keyframes.h"
 #include "lang.h"
 #include "overlay.h"
+#include "shapes.h"
 
 namespace {
 
@@ -40,6 +41,7 @@ struct Model {
     std::vector<Knot> keys;
     std::vector<Saved> saved;
     bool bounded = false;                           // Posição: o progresso não volta nem passa
+    bool filled = false;                            // há keyframes que uma curva pronta criou no meio
     bool showValue = true, showSpeed = true;        // escolha feita no Hub
     double playhead = -1e18, fps = 30, offset = 0;
 };
@@ -61,13 +63,19 @@ void push(const std::string& e) {
     events += e + "\n";
 }
 
-struct Preset { const char* pt; const char* en; std::array<double, 4> c; const char* name() const { return tr(pt, en); } };
+struct Preset {
+    const char* pt; const char* en; std::array<double, 4> c;
+    const char* mode = nullptr;                     // com keyframes no meio: quem grava é o modo nativo
+    const char* name() const { return tr(pt, en); }
+    shapes::Curve shape() const { return !mode ? shapes::single(c.data()) : *mode == 'b' ? shapes::bounce() : shapes::elastic(); }
+};
 const Preset presets[] = {                          // valores padrão de easing (easings.net)
     {"Sine", "Sine", {0.37, 0, 0.63, 1}},         {"Quad", "Quad", {0.45, 0, 0.55, 1}},      {"Cubic", "Cubic", {0.65, 0, 0.35, 1}},
     {"Expo", "Expo", {0.87, 0, 0.13, 1}},         {"Ease in", "Ease in", {0.32, 0, 0.67, 0}},   {"Ease in forte", "Strong ease in", {0.7, 0, 0.84, 0}},
     {"Ease out", "Ease out", {0.33, 1, 0.68, 1}},     {"Ease out forte", "Strong ease out", {0.16, 1, 0.3, 1}},
     {"Passa no fim", "Overshoot", {0.34, 1.56, 0.64, 1}}, {"Recua no começo", "Anticipate", {0.36, 0, 0.66, -0.56}},
     {"Recua e passa", "Anticipate and overshoot", {0.68, -0.6, 0.32, 1.6}},
+    {"Quicar", "Bounce", {0, 0, 1, 1}, "bounce"}, {"Elástico", "Elastic", {0, 0, 1, 1}, "elastic"},
 };
 
 NSColor* rgb(int hex, double alpha = 1) {
@@ -80,6 +88,7 @@ struct Item {
     NSRect rect;
     std::string action, label, hint;
     bool on = false, enabled = true;
+    bool ring = false;                              // aba que os botões também mudam
     int preset = -1, saved = -1;                    // saved: posição em data.saved
     int field = -1;                                 // 0 influência e 1 velocidade de entrada; 2 e 3 de saída
     bool local = false;                             // linha de menu que age no próprio gráfico
@@ -89,7 +98,7 @@ struct Change { int key; bool hasIn, hasOut; double iv, ii, ov, oi; };
 
 struct Grab {
     int key = -1;
-    bool out = true, speed = false, linked = false, moved = false;
+    bool out = true, speed = false, linked = false, moved = false, locked = false;
     double vel0 = 0, other0 = 0;                    // velocidades antes do arrasto (lado puxado e o outro)
     NSPoint start = NSZeroPoint;
 };
@@ -141,6 +150,7 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     unsigned adopted;
     std::string shownId;
     std::set<int> picked;                 // keyframes escolhidos
+    std::set<int> also;                   // abas das outras propriedades escolhidas no Effect Controls
     int manual, focus;                    // trecho escolhido no clique; keyframe da última alça puxada
     bool join, snap, showPresets, presetsInMenu, zoomed, hasCopy, wideLayout;
     std::array<double, 4> copied;
@@ -192,6 +202,7 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
         const bool other = data.id != shownId;
         shownId = data.id;
         picked.clear();
+        also.clear();
         manual = focus = -1;
         boxing = menuOpen = false;
         if (other) zoomed = false;
@@ -406,7 +417,10 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     for (size_t i = 0; i < data.names.size(); i++) {
         const double w = textWidth(data.names[i], 11) + 18;
         if (x + w > W - 30 && x > 6) { x = 6; y += 22; }
-        add(data.names[i], "tab " + std::to_string(i), w, 19, data.names[i]).on = (int)i == data.active;
+        Item& tab = add(data.names[i], "tab " + std::to_string(i), w, 19, data.names[i]);
+        tab.on = (int)i == data.active;
+        if (tab.on && !also.empty()) tab.hint = tr("Clique para mudar só esta", "Click to change only this one");
+        tab.ring = also.count((int)i) > 0;
     }
     if (![self hasCurve]) {
         ruler = valueBox = speedBox = NSZeroRect;
@@ -453,15 +467,17 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     if (showPresets && H > 300) {
         x = 6; y += 23;
         const int builtin = (int)(sizeof presets / sizeof *presets);
-        auto inside = [&](const std::array<double, 4>& c) { return !data.bounded || (c[1] >= -0.03 && c[1] <= 1.03 && c[3] >= -0.03 && c[3] <= 1.03); };
+        // as que precisam de keyframes no meio só o modo nativo grava
+        auto inside = [&](const std::array<double, 4>& c) { return nativeAction || !data.bounded || !shapes::beyond(c.data()); };
+        auto usable = [&](const Preset& p) { return inside(p.c) && (!p.mode || nativeAction); };
         int count = 1;                                  // o botão +
-        for (int i = 0; i < builtin; i++) count += inside(presets[i].c);
+        for (int i = 0; i < builtin; i++) count += usable(presets[i]);
         for (const Saved& c : data.saved) count += inside(c.c);
         // as miniaturas encolhem para caber numa fileira
         const double side = std::max(22.0, std::min(34.0, std::floor((W - 12 - 3 * (count - 1)) / count)));
         const double tall = side >= 30 ? 26 : 22;
         for (int i = 0; i < builtin; i++)
-            if (inside(presets[i].c)) add("", "preset", side, tall, presets[i].name()).preset = i;
+            if (usable(presets[i])) add("", "preset", side, tall, presets[i].name()).preset = i;
         for (int i = 0; i < (int)data.saved.size(); i++)
             if (inside(data.saved[i].c)) add("", "preset", side, tall, data.saved[i].name + tr(" (botão direito: apagar, exportar)", " (right-click: delete, export)")).saved = i;
         add("+", "save", side, tall, tr("Salva a curva · botão direito: importar e exportar", "Saves the curve · right-click: import and export"));
@@ -506,14 +522,20 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     const bool preset = it.preset >= 0 || it.saved >= 0, hot = !hover.empty() && hover == it.hint && it.enabled;
     [self box:it.rect fill:rgb(it.on ? 0x2b6fb8 : preset ? (hot ? 0x454545 : 0x303030) : (hot ? 0x4a4a4a : 0x3a3a3a)) radius:3];
     if (preset) {
-        const auto& c = it.preset >= 0 ? presets[it.preset].c : data.saved[it.saved].c;
-        const double lo = std::min({0.0, c[1], c[3]}), hi = std::max({1.0, c[1], c[3]});
+        const shapes::Curve c = it.preset >= 0 ? presets[it.preset].shape() : shapes::single(data.saved[it.saved].c.data());
+        double lo = 0, hi = 1;
+        for (size_t i = 0; i + 1 < c.size(); i++) {
+            const bool two = c.size() == 2;             // com vários pontos, contam eles e não as alças
+            lo = std::min({lo, two ? c[i].oy : c[i].y, two ? c[i + 1].iy : c[i + 1].y});
+            hi = std::max({hi, two ? c[i].oy : c[i].y, two ? c[i + 1].iy : c[i + 1].y});
+        }
         const double pad = it.rect.size.width < 26 ? 4 : it.rect.size.width < 30 ? 5 : 6;
         const NSRect r = NSInsetRect(it.rect, pad, 5);
         auto at = [&](double x, double y) { return NSMakePoint(r.origin.x + x * r.size.width, NSMaxY(r) - (y - lo) / (hi - lo) * r.size.height); };
         NSBezierPath* p = [NSBezierPath bezierPath];
         [p moveToPoint:at(0, 0)];
-        [p curveToPoint:at(1, 1) controlPoint1:at(c[0], c[1]) controlPoint2:at(c[2], c[3])];
+        for (size_t i = 0; i + 1 < c.size(); i++)
+            [p curveToPoint:at(c[i + 1].x, c[i + 1].y) controlPoint1:at(c[i].ox, c[i].oy) controlPoint2:at(c[i + 1].ix, c[i + 1].iy)];
         p.lineWidth = 1.5;
         [rgb(it.saved >= 0 ? kOrange : 0xa9c8e8) setStroke];
         [p stroke];
@@ -524,6 +546,12 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     const double size = it.action == "close" || it.action == "save" ? 14 : it.action.rfind("tab", 0) == 0 ? 11 : it.field >= 0 ? 10 : 10.5;
     const double w = textWidth(it.label, size);
     [self text:it.label at:NSMakePoint(NSMidX(it.rect) - w / 2, NSMidY(it.rect) - size * 0.64) size:size color:rgb(it.enabled ? (it.on ? 0xffffff : kText) : 0x6a6a6a)];
+    if (it.ring) {
+        NSBezierPath* edge = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(it.rect, 0.75, 0.75) xRadius:3 yRadius:3];
+        edge.lineWidth = 1.5;
+        [rgb(kBlue) setStroke];
+        [edge stroke];
+    }
 }
 
 - (std::string)timecode:(long long)f {
@@ -561,9 +589,12 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     double inf, vel;
     if (out) [self outOf:i inf:inf vel:vel]; else [self inOf:i inf:inf vel:vel];
     const double dt = out ? data.keys[i + 1].t - data.keys[i].t : data.keys[i].t - data.keys[i - 1].t;
-    const double dir = out ? 1 : -1, t = data.keys[i].t + dir * inf * dt;
+    const double dir = out ? 1 : -1, t = data.keys[i].t + dir * inf * dt * [self reach:speed];
     return NSMakePoint([self X:t], speed ? [self SY:vel] : [self Y:data.keys[i].v + dir * vel * inf * dt]);
 }
+// no de velocidade a alça anda metade da influência, como no After Effects: 100% é o meio do trecho,
+// e nenhum lado passa para o outro
+- (double)reach:(bool)speed { return speed ? 0.5 : 1; }
 // velocidade de entrada e de saída têm cada uma o seu quadrado (como no After Effects)
 - (bool)hasSpeedKey:(int)i out:(bool)out {
     if (out ? i >= (int)data.keys.size() - 1 : i <= 0) return false;
@@ -659,6 +690,26 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     }
 }
 
+// à direita dos números, fora do gráfico: por cima dele o aviso tapava keyframes e alças
+- (void)note:(const std::string&)message {
+    const NSRect room = [self noteRoom];
+    if (room.size.width < 40) return;
+    NSMutableParagraphStyle* style = [NSMutableParagraphStyle new];
+    style.lineBreakMode = NSLineBreakByWordWrapping;
+    NSDictionary* look = @{NSFontAttributeName: [NSFont systemFontOfSize:10], NSForegroundColorAttributeName: rgb(kText), NSParagraphStyleAttributeName: style};
+    const NSStringDrawingOptions options = NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingTruncatesLastVisibleLine;
+    NSString* text = @(message.c_str());
+    const double height = std::min(room.size.height, std::ceil([text boundingRectWithSize:room.size options:options attributes:look].size.height));
+    [text drawWithRect:NSMakeRect(room.origin.x, NSMidY(room) - height / 2, room.size.width, height) options:options attributes:look];
+}
+- (NSRect)noteRoom {
+    const double W = self.bounds.size.width, H = self.bounds.size.height;
+    double left = 6;
+    for (const Item& it : items)
+        if (it.field >= 0) left = std::max(left, NSMaxX(it.rect) + 10);
+    return NSMakeRect(left, valuesTop, W - 6 - left, H - valuesTop);
+}
+
 - (void)drawRect:(NSRect)dirty {
     [self layoutItems];
     [self fit];
@@ -708,8 +759,7 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
         if (free) {
             [self text:message at:NSMakePoint(6, valuesTop + 3) size:10 color:rgb(kDim)];
         } else {
-            [self box:NSMakeRect(4, valuesTop - 18, textWidth(message, 10) + 12, 16) fill:rgb(0x000000, 0.75) radius:3];
-            [self text:message at:NSMakePoint(10, valuesTop - 16) size:10 color:rgb(kText)];
+            [self note:message];
         }
     }
     [self drawMenu];
@@ -734,7 +784,8 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     adopted = revision;
 }
 // aplica no desenho e manda ao painel numa linha só (um passo de desfazer)
-- (void)write:(const std::vector<Change>&)changes {
+- (void)write:(const std::vector<Change>&)changes { [self write:changes tail:""]; }
+- (void)write:(const std::vector<Change>&)changes tail:(const std::string&)tail {
     std::map<int, Change> byKey;                        // um keyframe só pode aparecer uma vez
     for (const Change& c : changes) {
         Change& m = byKey.emplace(c.key, Change{c.key, false, false, 0, 0, 0, 0}).first->second;
@@ -765,8 +816,24 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
         k.fresh = false;
     }
     if (!any) return;
-    push(line.str());
+    push(line.str() + tail);
     [self discardStale];
+}
+// o que as outras propriedades escolhidas recebem junto: " & lado join influência velocidade keyframes…".
+// A velocidade vai como proporção da velocidade média do trecho, porque cada uma tem a sua unidade.
+- (std::string)tailFor:(const std::vector<int>&)keys out:(bool)out linked:(bool)linked inf:(double)inf ratio:(double)ratio {
+    if (also.empty() || keys.empty()) return "";
+    std::ostringstream line;
+    line.precision(10);
+    line << " & " << (out ? 'o' : 'i') << ' ' << linked;
+    if (std::isnan(inf)) line << " -"; else line << ' ' << inf;
+    if (std::isnan(ratio)) line << " -"; else line << ' ' << ratio;
+    for (int k : keys) line << ' ' << k;
+    return line.str();
+}
+- (double)ratioOf:(double)vel key:(int)k out:(bool)out {
+    const double mean = [self slope:out ? k : k - 1];
+    return std::fabs(vel) < 1e-9 ? 0 : std::fabs(mean) < 1e-9 ? NAN : vel / mean;
 }
 
 - (std::array<double, 4>)easeOf:(int)s {
@@ -799,7 +866,28 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     [self discardStale];
 }
 
+// com keyframes de outras propriedades escolhidos no Effect Controls, a ação vale para todas: quem
+// grava é o modo nativo, num passo de desfazer só
+- (bool)together:(const std::string&)mode {
+    if (also.empty()) return false;
+    push("e " + mode);
+    return true;
+}
+// o modo nativo grava: os keyframes do trecho ficam escolhidos, para ele saber qual é
+- (void)native:(const std::string&)mode {
+    if (picked.empty()) { const int s = [self segment]; picked = {s, s + 1}; }
+    push("e " + mode);
+}
+- (void)applyCurve:(const std::array<double, 4>&)c {
+    std::ostringstream mode;
+    mode.precision(10);
+    mode << "curve " << c[0] << ' ' << c[1] << ' ' << c[2] << ' ' << c[3];
+    if (nativeAction && (data.filled || (data.bounded && shapes::beyond(c.data())))) [self native:mode.str()];
+    else if (![self together:mode.str()]) [self applyEase:c segments:[self targets]];
+}
+
 - (void)toolbar:(const std::string&)action {
+    if ((action == "easy" || action == "in" || action == "out" || action == "linear" || action == "hold") && [self together:action]) return;
     const int n = (int)data.keys.size(), s = [self segment];
     const double third = 1.0 / 3;
     std::vector<int> keys(picked.begin(), picked.end());
@@ -833,7 +921,7 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
         hasCopy = true;
         data.note = tr("Curva do trecho copiada.", "Curve of this section copied.");
     } else if (action == "paste" && hasCopy) {
-        [self applyEase:copied segments:[self targets]];
+        [self applyCurve:copied];
     } else if (action == "presets") {
         showPresets = !showPresets;
     } else if (action == "save") {
@@ -922,7 +1010,10 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
         }
     }
     data.note.clear();
-    [self write:changes];
+    std::vector<int> typedIn;
+    for (int k : [self shown]) if ([self has:k field:f]) typedIn.push_back(k);
+    const double ratio = influence || typedIn.empty() ? NAN : [self ratioOf:v key:typedIn[0] out:!in];
+    [self write:changes tail:[self tailFor:typedIn out:!in linked:join && !influence inf:influence ? std::min(1.0, std::max(0.001, v / 100)) : NAN ratio:ratio]];
 }
 
 // ---------- menu do botão direito ----------
@@ -1019,8 +1110,9 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
             data.note.clear();
             if (it.action == "close") push("x");
             else if (it.action.rfind("tab", 0) == 0) push(it.action);
-            else if (it.preset >= 0) [self applyEase:presets[it.preset].c segments:[self targets]];
-            else if (it.saved >= 0) [self applyEase:data.saved[it.saved].c segments:[self targets]];
+            else if (it.preset >= 0 && presets[it.preset].mode) [self native:presets[it.preset].mode];
+            else if (it.preset >= 0) [self applyCurve:presets[it.preset].c];
+            else if (it.saved >= 0) [self applyCurve:data.saved[it.saved].c];
             else if (it.action == "more") [self openMore:NSMakePoint(it.rect.origin.x, NSMaxY(it.rect) + 2)];
             else [self toolbar:it.action];
         }
@@ -1043,15 +1135,10 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
                 if (d < best) { best = d; found.key = i; found.out = side == 1; found.speed = speed == 1; }
             }
     if (found.key >= 0) {
-        double inf;
         found.start = p;
-        if (found.out) [self outOf:found.key inf:inf vel:found.vel0]; else [self inOf:found.key inf:inf vel:found.vel0];
-        if (found.out ? found.key > 0 : found.key < n - 1) {
-            if (found.out) [self inOf:found.key inf:inf vel:found.other0]; else [self outOf:found.key inf:inf vel:found.other0];
-        }
-        grab = found;
+        [self hold:found];
         focus = found.key;
-        if (!picked.count(found.key)) picked.clear();
+        if (!picked.count(found.key) && also.empty()) picked.clear();
         return;
     }
     const bool shift = e.modifierFlags & NSEventModifierFlagShift;
@@ -1075,6 +1162,29 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     }
 }
 
+// começa a arrastar uma alça: guarda as velocidades de antes, dela e do outro lado do keyframe
+- (void)hold:(Grab)g {
+    double inf;
+    if (g.out) [self outOf:g.key inf:inf vel:g.vel0]; else [self inOf:g.key inf:inf vel:g.vel0];
+    if (g.out ? g.key > 0 : g.key < (int)data.keys.size() - 1) {
+        if (g.out) [self inOf:g.key inf:inf vel:g.other0]; else [self outOf:g.key inf:inf vel:g.other0];
+    }
+    grab = g;
+}
+// as duas alças do trecho no meio, uma sobre a outra: o lado para onde ele puxa diz qual é
+- (void)sideOf:(NSPoint)p {
+    const double dx = p.x - grab.start.x;
+    const int twin = grab.key + (grab.out ? 1 : -1);
+    if (!grab.speed || (grab.out ? dx <= 0 : dx >= 0) || ![self shows:twin out:!grab.out]) return;
+    const NSPoint a = [self handlePoint:grab.key out:grab.out speed:true], b = [self handlePoint:twin out:!grab.out speed:true];
+    if (hypot(a.x - b.x, a.y - b.y) >= 3) return;
+    Grab other = grab;
+    other.key = twin;
+    other.out = !grab.out;
+    [self hold:other];
+    focus = twin;
+}
+
 - (void)mouseDragged:(NSEvent*)e {
     const NSPoint p = [self local:e];
     if (boxing) {
@@ -1082,19 +1192,24 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
         self.needsDisplay = YES;
         return;
     }
+    if (grab.key < 0) return;
+    if (!grab.moved) {
+        if (hypot(p.x - grab.start.x, p.y - grab.start.y) < 1.5) return;
+        [self sideOf:p];
+        grab.moved = true;
+    }
     const int i = grab.key;
-    if (i < 0) return;
-    if (!grab.moved && hypot(p.x - grab.start.x, p.y - grab.start.y) < 1.5) return;
-    grab.moved = true;
     const NSEventModifierFlags mods = e.modifierFlags;
     const bool lock = mods & NSEventModifierFlagShift;                                  // trava a velocidade
     const bool snapping = snap && !(mods & (NSEventModifierFlagCommand | NSEventModifierFlagControl));
     grab.linked = join && !(mods & NSEventModifierFlagOption);                          // Option: só este lado
+    grab.locked = lock;
     const bool out = grab.out;
     const double other_t = data.keys[out ? i + 1 : i - 1].t, other_v = data.keys[out ? i + 1 : i - 1].v;
     const double dt = std::fabs(other_t - data.keys[i].t), dir = out ? 1 : -1;
-    double inf = std::min(1.0, std::max(0.01, dir * ([self T:p.x] - data.keys[i].t) / dt));
-    if (snapping && std::fabs([self X:data.keys[i].t + dir * dt / 3] - p.x) < 5) inf = 1.0 / 3;
+    const double reach = [self reach:grab.speed];
+    double inf = std::min(1.0, std::max(0.01, dir * ([self T:p.x] - data.keys[i].t) / (dt * reach)));
+    if (snapping && std::fabs([self X:data.keys[i].t + dir * reach * dt / 3] - p.x) < 5) inf = 1.0 / 3;
     double vel;
     if (lock) {
         vel = grab.vel0;
@@ -1132,7 +1247,9 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
     self.needsDisplay = YES;
     if (!done.moved) return;                        // só clicou na alça: nada a gravar
     const Knot k = data.keys[i];
-    [self write:{Change{i, !done.out || done.linked, done.out || done.linked, k.iv, k.ii, k.ov, k.oi}}];
+    const double ratio = done.locked ? NAN : [self ratioOf:done.out ? k.ov : k.iv key:i out:done.out];
+    [self write:{Change{i, !done.out || done.linked, done.out || done.linked, k.iv, k.ii, k.ov, k.oi}}
+           tail:[self tailFor:{i} out:done.out linked:done.linked && !done.locked inf:done.out ? k.oi : k.ii ratio:ratio]];
 }
 
 // caixa pequena é um clique (escolhe o trecho); grande escolhe os keyframes dentro dela
@@ -1147,6 +1264,7 @@ void sample(const std::array<NSPoint, 4>& p, double u, double& t, double& v, dou
         manual = s;
         focus = -1;
         picked.clear();
+        if (!also.empty()) picked = {s, s + 1};     // com outras propriedades junto, o trecho são as duas pontas
         return;
     }
     if (!boxAdds) picked.clear();
@@ -1308,6 +1426,7 @@ bool parse(const char* text, Model& m) {
             case 'q': m.note = v; break;
             case 'd': m.unit = v; break;
             case 'b': m.bounded = atoi(v.c_str()) != 0; break;
+            case 'z': m.filled = atoi(v.c_str()) != 0; break;
             case 'g': {
                 int value = 1, speed = 1;
                 in >> value >> speed;
@@ -1444,9 +1563,21 @@ std::set<int> picked() { return view ? view->picked : std::set<int>(); }
 void pick(const std::set<int>& keys) {
     if (!view) return;
     view->picked = keys;
+    view->also.clear();
     view->manual = view->focus = -1;
     view.needsDisplay = YES;
 }
+
+bool follow(const std::string& id, const std::set<int>& keys, const std::set<int>& also) {
+    if (!view || view->shownId != id || view->grab.key >= 0 || view->boxing || view->editing >= 0) return false;
+    if (view->picked == keys && view->also == also) return true;
+    if (view->picked != keys) view->manual = view->focus = -1;
+    view->picked = keys;
+    view->also = also;
+    view.needsDisplay = YES;
+    return true;
+}
+std::set<int> also() { return view ? view->also : std::set<int>(); }
 
 std::string status() {
     if (!panel || !panel.parentWindow) return "grafico escondido";
@@ -1457,6 +1588,7 @@ std::string status() {
     const Model& m = view->data;
     std::ostringstream out;
     out << s << " aba=" << m.active;
+    for (int i : view->also) out << " +" << i;
     for (const std::string& name : m.names) out << " [" << name << "]";
     out << " unidade=" << m.unit;
     for (const Knot& k : m.keys) out << " (" << k.v << ' ' << k.mode << " e=" << k.iv << '/' << k.ii << " s=" << k.ov << '/' << k.oi << ')';

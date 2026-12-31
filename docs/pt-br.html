@@ -78,7 +78,7 @@ footer { color: var(--muted); font-size: 13px; padding-top: 24px; }
 <div class="corpo">
 <nav aria-label="Funções">
   <a href="#instalar">Instalar</a><a href="#binds">Binds</a><a href="#download">Download</a><a href="#assets">Assets</a><a href="#watch">Watch</a><a href="#curvas">Curvas</a>
-  <a href="#parent">Parent</a><a href="#track">Track</a><a href="#tools">Tools</a><a href="#autocut">AutoCut</a><a href="#barra">Barra de ícones</a><a href="#extras">Extras</a><a href="#precisa">O que precisa</a>
+  <a href="#tools">Tools</a><a href="#parent">Parent</a><a href="#track">Track</a><a href="#autocut">AutoCut</a><a href="#tempo">Tempo</a><a href="#barra">Barra de ícones</a><a href="#extras">Extras</a><a href="#precisa">O que precisa</a>
 </nav>
 <main>
 
@@ -129,11 +129,14 @@ footer { color: var(--muted); font-size: 13px; padding-top: 24px; }
 <section id="watch">
   <div class="texto">
     <h2>Watch</h2>
-    <p class="resumo">Vigia uma pasta do Finder e importa sozinho o que chegar nela.</p>
+    <p class="resumo">Organiza o projeto e importa sozinho o que chegar numa pasta do Finder.</p>
+    <h3>Organizar o projeto</h3>
+    <ol><li>Clique em <b>Organizar projeto</b>. O que está solto vai para as pastas padrão: Nest, Sequências, Sfx, Trilha Sonora, Renders, Assets e Outros.</li><li>Mudou de ideia? <b>Desfazer</b> devolve tudo.</li><li>Marque <b>Organizar sozinho o que chegar</b> e cada nest, sequência, som ou render novo vai para a pasta certa poucos segundos depois.</li></ol>
+    <h3>Vigiar uma pasta</h3>
     <ol><li>Clique em <b>Escolher pasta</b> para ligar uma pasta a este projeto.</li><li>Marque as subpastas que quer vigiar.</li><li>Com <b>Auto sync</b> ligado, cada arquivo novo vai para um bin com o mesmo nome da subpasta.</li></ol>
-    <p class="nota"><b>Importar existentes</b> traz o que já estava lá.</p>
+    <p class="nota"><b>Importar existentes</b> traz o que já estava lá. Organizar usa as pastas que você já tem e cria as que faltam. Bruto, voz e o que você guardou em outra pasta ficam onde estão.</p>
   </div>
-  <div class="imagens"><figure><img class="painel" src="img/watch.png" alt="Aba Watch com subpastas marcadas" width="380" height="560" loading="lazy"></figure></div>
+  <div class="imagens"><figure><img class="painel" src="img/watch.png" alt="Aba Watch com os botões de organizar e as subpastas vigiadas" width="380" height="640" loading="lazy"></figure></div>
 </section>
 
 
@@ -141,25 +144,39 @@ footer { color: var(--muted); font-size: 13px; padding-top: 24px; }
   <div class="texto">
     <h2>Curvas</h2>
     <p class="resumo">Muda o jeito que a animação acelera e freia entre os keyframes.</p>
-    <ol><li>Selecione um clipe com dois ou mais keyframes.</li><li>Desenhe a curva, em Valor ou Velocidade, ou escolha uma pronta: Suave, Ease in, Quicar, Elástico e outras.</li><li>Clique em <b>Aplicar curva</b>. <b>Tirar curva</b> deixa só os seus keyframes, com movimento linear.</li><li>No Mac, <b>Gráfico no Effect Controls</b> abre o gráfico em cima do painel do Premiere, para arrastar as alças ali. No Premiere 27.0 ele acompanha a seleção, o zoom e a rolagem do Effect Controls, também abre pelo botão ao lado do funil, e o F9 ou o botão direito suavizam os keyframes escolhidos.</li></ol>
+    <ol><li>Selecione um clipe com dois ou mais keyframes.</li><li>Desenhe a curva, em Valor ou Velocidade, ou escolha uma pronta: Suave, Ease in, Quicar, Elástico e outras.</li><li>Clique em <b>Aplicar curva</b>. <b>Tirar curva</b> deixa só os seus keyframes, com movimento linear.</li><li>No Mac, <b>Gráfico no Effect Controls</b> abre o gráfico em cima do painel do Premiere, para arrastar as alças ali. No Premiere 27.0 ele acompanha a seleção, o zoom e a rolagem do Effect Controls, também abre pelo botão ao lado do funil, e o F9 ou o botão direito suavizam os keyframes escolhidos.</li><li>No Mac, escolha keyframes de qualquer propriedade no Effect Controls (blur, opacidade e outras), até de várias juntas: o gráfico abre neles e um clique suaviza todos. Também tem Quicar e Elástico.</li></ol>
     <p class="nota">No Mac com Apple Silicon e no Windows, com o Premiere 27, a curva vai para o ease nativo dos keyframes, e ⌘Z ou Ctrl+Z desfaz. Sem isso, o Hub escreve a animação quadro a quadro.</p>
   </div>
-  <div class="imagens"><figure><img class="painel" src="img/curvas.png" alt="Aba Curvas com o editor de curva" width="380" height="921" loading="lazy"><figcaption>Editor no painel</figcaption></figure><figure><img class="painel" src="img/grafico.png" alt="Gráfico de valor e velocidade com alças" width="404" height="437" loading="lazy"><figcaption>O gráfico que abre sobre o Effect Controls</figcaption></figure></div>
+  <div class="imagens"><figure><img class="painel" src="img/curvas.png" alt="Aba Curvas com o editor de curva" width="380" height="980" loading="lazy"><figcaption>Editor no painel</figcaption></figure><figure><img class="painel" src="img/grafico.png" alt="Gráfico de valor e velocidade com alças" width="404" height="437" loading="lazy"><figcaption>O gráfico que abre sobre o Effect Controls</figcaption></figure></div>
+</section>
+
+
+<section id="tools" class="larga">
+  <h2>Tools</h2>
+  <p class="resumo">Oito ferramentas de animação, texto e marcação. Parent e Track têm partes próprias logo abaixo.</p>
+  <div class="grade">
+    <article><img class="recorte" src="img/batidas.png" alt="Tools, Batidas" width="380" height="211" loading="lazy"><h3>Batidas</h3><p>Ouve a música selecionada e marca o ritmo no próprio clipe: toda batida, de 2 em 2 ou de 4 em 4. Precisa de ffmpeg.</p></article>
+    <article><img class="recorte" src="img/bounce.png" alt="Tools, Bounce" width="380" height="271" loading="lazy"><h3>Bounce</h3><p>Entrada ou saída com salto no clipe selecionado: Pop, Quicar, Cair, Subir ou De lado.</p></article>
+    <article><img class="recorte" src="img/texto.png" alt="Tools, Texto animado" width="380" height="654" loading="lazy"><h3>Texto animado</h3><p>Escreva, escolha o estilo, a fonte e a cor, e crie no playhead. Depois dá para mudar tudo em Properties.</p></article>
+    <article><img class="recorte" src="img/contador.png" alt="Tools, Contador" width="380" height="654" loading="lazy"><h3>Contador</h3><p>Números subindo ou descendo, com prefixo, sufixo e casas decimais.</p></article>
+    <article><img class="recorte" src="img/legendas.png" alt="Tools, Legendas" width="380" height="288" loading="lazy"><h3>Legendas</h3><p>Transcreve a voz do clipe no próprio computador e cria a faixa de legendas. Precisa de Mac com Apple Silicon, ffmpeg e mlx-whisper.</p></article>
+    <article><img class="recorte" src="img/escala.png" alt="Tools, Escala" width="380" height="275" loading="lazy"><h3>Escala</h3><p>Linha pontilhada com bordas e a medida escrita, para dar noção de tamanho.</p></article>
+  </div>
 </section>
 
 
 <section id="parent">
   <div class="texto">
-    <h2>Parent</h2>
+    <h2>Tools › Parent</h2>
     <p class="resumo">Prende um clipe em outro: o filho segue a posição, a escala e a rotação do pai.</p>
     <ol><li>Selecione na timeline o clipe que vai seguir (pode ser mais de um).</li><li>Na lista, clique no clipe que ele deve seguir.</li><li>Anime o pai como sempre. Com o Hub aberto, o filho se atualiza sozinho.</li></ol>
     <p class="nota">O filho ganha um segundo efeito Motion calculado, e o seu primeiro Motion continua livre. ⌘Z logo depois de vincular desfaz.</p>
   </div>
-  <div class="imagens"><figure><img class="painel" src="img/parent.png" alt="Aba Parent com dois vínculos ativos" width="380" height="560" loading="lazy"></figure></div>
+  <div class="imagens"><figure><img class="painel" src="img/parent.png" alt="Tools, Parent, com dois vínculos ativos" width="380" height="600" loading="lazy"></figure></div>
 </section>
 
 <section id="track" class="larga">
-  <h2>Track</h2>
+  <h2>Tools › Track</h2>
   <p class="resumo">Acompanha um ponto ou uma área do vídeo para outro clipe seguir, ou para estabilizar a imagem.</p>
   <ol>
     <li>Pare o playhead sobre o vídeo e clique em <b>Marcar no Program Monitor</b> (ou <b>Pegar quadro do playhead</b>).</li>
@@ -169,22 +186,8 @@ footer { color: var(--muted); font-size: 13px; padding-top: 24px; }
   </ol>
   <p class="nota">Só no Mac com Apple Silicon, com ffmpeg.</p>
   <figure class="cheia"><img class="" src="img/monitor.png" alt="Área marcada sobre um balão no Program Monitor, com a barra de rastreio" width="679" height="382" loading="lazy"><figcaption>Marcação direto no Program Monitor (cena ilustrativa)</figcaption></figure>
-  <figure class="cheia"><img class="painel" src="img/track.png" alt="Aba Track com a área marcada e as opções de uso do rastreio" width="380" height="947" loading="lazy"><figcaption>A mesma marcação feita no painel</figcaption></figure>
+  <figure class="cheia"><img class="painel" src="img/track.png" alt="Tools, Track, com a área marcada e as opções de uso do rastreio" width="380" height="1040" loading="lazy"><figcaption>A mesma marcação feita no painel</figcaption></figure>
 </section>
-
-<section id="tools" class="larga">
-  <h2>Tools</h2>
-  <p class="resumo">Seis ferramentas de animação, texto e marcação.</p>
-  <div class="grade">
-    <article><img class="recorte" src="img/batidas.png" alt="Tools, Batidas" width="380" height="187.5" loading="lazy"><h3>Batidas</h3><p>Ouve a música selecionada e marca o ritmo no próprio clipe: toda batida, de 2 em 2 ou de 4 em 4. Precisa de ffmpeg.</p></article>
-    <article><img class="recorte" src="img/bounce.png" alt="Tools, Bounce" width="380" height="247.5" loading="lazy"><h3>Bounce</h3><p>Entrada ou saída com salto no clipe selecionado: Pop, Quicar, Cair, Subir ou De lado.</p></article>
-    <article><img class="recorte" src="img/texto.png" alt="Tools, Texto animado" width="380" height="609" loading="lazy"><h3>Texto animado</h3><p>Escreva, escolha o estilo, a fonte e a cor, e crie no playhead. Depois dá para mudar tudo em Properties.</p></article>
-    <article><img class="recorte" src="img/contador.png" alt="Tools, Contador" width="380" height="589" loading="lazy"><h3>Contador</h3><p>Números subindo ou descendo, com prefixo, sufixo e casas decimais.</p></article>
-    <article><img class="recorte" src="img/legendas.png" alt="Tools, Legendas" width="380" height="264.5" loading="lazy"><h3>Legendas</h3><p>Transcreve a voz do clipe no próprio computador e cria a faixa de legendas. Precisa de Mac com Apple Silicon, ffmpeg e mlx-whisper.</p></article>
-    <article><img class="recorte" src="img/escala.png" alt="Tools, Escala" width="380" height="251.5" loading="lazy"><h3>Escala</h3><p>Linha pontilhada com bordas e a medida escrita, para dar noção de tamanho.</p></article>
-  </div>
-</section>
-
 
 <section id="autocut">
   <div class="texto">
@@ -193,7 +196,18 @@ footer { color: var(--muted); font-size: 13px; padding-top: 24px; }
     <ol><li>Selecione o clipe com a voz e clique em <b>Analisar</b>.</li><li>Na onda de áudio, o vermelho é o que sai. Clique num silêncio para mantê-lo.</li><li>Escolha <b>Cortar e juntar</b> ou <b>Deixar buraco</b> e clique em <b>Cortar</b>.</li></ol>
     <p class="nota">Há ritmos prontos (Calmo, Natural, Rápido, Shorts) e dá para cortar numa sequência nova, deixando a original intacta. Precisa de ffmpeg.</p>
   </div>
-  <div class="imagens"><figure><img class="painel" src="img/autocut.png" alt="Aba AutoCut com a onda de áudio e os cortes marcados" width="380" height="847" loading="lazy"></figure></div>
+  <div class="imagens"><figure><img class="painel" src="img/autocut.png" alt="Aba AutoCut com a onda de áudio e os cortes marcados" width="380" height="860" loading="lazy"></figure></div>
+</section>
+
+
+<section id="tempo">
+  <div class="texto">
+    <h2>Tempo</h2>
+    <p class="resumo">Conta quanto tempo você passa em cada projeto.</p>
+    <ol><li>Escolha <b>Eu dou o play</b> ou <b>Automático</b>, que conta sempre que você usa o Premiere.</li><li>Escolha depois de quanto tempo sem uso ele pausa: 2, 5, 10 ou 15 minutos. Os minutos parados não entram na conta.</li><li>Na lista, clique num projeto para ver dia a dia.</li></ol>
+    <p class="nota">Conta mesmo com o Hub fechado. Usar é mexer no Premiere ou deixar a timeline tocando.</p>
+  </div>
+  <div class="imagens"><figure><img class="painel" src="img/tempo.png" alt="Aba Tempo contando as horas de um projeto" width="380" height="600" loading="lazy"></figure></div>
 </section>
 
 <section id="barra" class="larga">
@@ -208,14 +222,14 @@ footer { color: var(--muted); font-size: 13px; padding-top: 24px; }
   <ul>
     <li><b>Janela separada</b> (Mac): o botão no topo abre o Hub como um aplicativo, fora do Premiere.</li>
     <li><b>Status no Discord</b>: mostra que você está editando. Vem desligado.</li>
-    <li><b>Painel pequeno</b>: com pouca altura, o topo vira uma linha só e, se houver largura, as telas ficam em duas colunas.</li>
+    <li><b>Qualquer tamanho de painel</b>: as telas se arrumam sozinhas, a partir de 260 px de largura. Com pouca altura, o topo vira uma linha só e, se houver largura, as telas ficam em duas colunas.</li>
     <li><b>Avisos</b>: o Hub avisa quando o Premiere para de responder e quando sai uma versão nova.</li>
   </ul>
 </section>
 
 <section id="precisa" class="larga">
   <h2>O que precisa</h2>
-  <p>O Hub foi feito e testado no macOS. O Windows é experimental: a Curvas e a troca de idioma foram testadas num PC, o resto ainda não.</p>
+  <p>O Hub foi feito e testado no macOS. Não foi testado no Premiere (Beta). O Windows é experimental: a Curvas e a troca de idioma foram testadas num PC, o resto ainda não, e as mudanças do gráfico da versão 1.29 são só no Mac.</p>
   <div class="tabela"><table>
     <tr><th>Função</th><th>Precisa de</th></tr>
     <tr><td>Ease nativo e gráfico</td><td>Mac com Apple Silicon ou Windows (64 bits). Testados apenas no Premiere Pro 27.0.1; uma atualização do Premiere pode quebrá-los.</td></tr>

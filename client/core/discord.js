@@ -81,8 +81,7 @@
     if (!cfg.on || asking) return;
     asking = true;
     try {
-      var p = await VE.jsx('vh_projectPath()') || '';
-      if (/^EvalScript/.test(p)) p = '';
+      var p = await VE.project();
       if (p !== project) { project = p; started = Date.now(); }
       if (!sock && !/ID\.$/.test(state)) connect(); else push();
     } catch (e) { /* Premiere ocupado: tenta no próximo */ } finally { asking = false; }

@@ -140,6 +140,8 @@ button, input, select { letter-spacing: 0 !important; }
 .hubtabs button { font-size: 10px; padding: 0 1px; }
 .hubtabs button b { display: none; }
 .page-watch .frow .check { height: auto; }
+.page-watch .path { margin-top: 4px; }
+.page-watch .og-line { height: 1px; flex-shrink: 0; background: var(--line); margin: 2px 0; }
 .page-watch .frow .s { font-size: 11px; }
 .page-watch .check.on i::after { background: var(--red-hi); }
 .cv-box { max-width: 360px; }
@@ -223,16 +225,87 @@ button, input, select { letter-spacing: 0 !important; }
 .outbox .btn { width: 100%; max-width: 260px; height: 34px; }
 .outbox .hint { max-width: 260px; }
 
-@media (max-width: 350px) { .hubtabs { padding: 4px 3px; gap: 1px; } .hubtabs button { font-size: 9.5px; letter-spacing: 0; } }
-
 /* barras de rolagem sempre discretas (sem a barra branca do sistema) */
 *::-webkit-scrollbar { width: 7px; height: 7px; }
 *::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 4px; border: 0; }
 *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
 
-/* ---------- PAINEL BAIXO: título e abas numa linha, ferramentas noutra, rodapé some ---------- */
+/* tempo */
+.tm { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; overflow-y: auto; }
+.tm > * { flex-shrink: 0; }
+.tm-main { display: flex; flex-direction: column; gap: 8px; } .tm-main > * { flex-shrink: 0; }
+.tm-now { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; }
+.tm-now p { margin: 0; }
+.tm-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tm-line .btn { width: auto; min-width: 96px; height: 32px; }
+.tm-clock { font-size: 34px; line-height: 1.15; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); }
+.tm-clock.live { color: #fff; }
+.tm-sub { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); }
+.tm .seg button { padding: 0 4px; height: 26px; }
+.tm-limit { flex: 1; min-width: 0; }
+.tm .check.off { opacity: .5; cursor: default; }
+.tm-list .panel-body { padding: 2px 8px 6px; }
+.tm-row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 2px; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--text); font: 11.5px var(--mono); text-align: left; cursor: pointer; }
+.tm-row:hover { color: #fff; }
+.tm-row .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-row.now .t { font-weight: 600; }
+.tm-row b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tm-days { padding: 4px 2px 6px 10px; border-bottom: 1px solid var(--line); }
+.tm-days p { display: flex; justify-content: space-between; margin: 0; font-size: 11px; line-height: 1.7; color: var(--muted); font-variant-numeric: tabular-nums; }
+#clock.on { color: var(--ok); } #clock.bad { color: #ff8a8f; }
+
+/* =====================================================================
+ * TAMANHOS DO PAINEL
+ * Decide pela forma: baixo (até 470 de altura), estreito (até 459 de largura) e duas colunas (largo).
+ * O motor do Premiere é o Chrome 99: aqui não funcionam o seletor has, container queries nem dvh.
+ * Depois de mexer, confira com helper/layout/auditar.mjs (todas as abas em dezenas de tamanhos).
+ * --fora: altura ocupada por topo, abas e rodapé, para calcular o que sobra para a página.
+ * ===================================================================== */
+:root { --fora: 172px; }
+
+/* qualquer tamanho: nada some; se não couber, a página rola */
+.page-binds, .page-download, .page-assets, .page-watch { overflow-y: auto; }
+.page > .binds-panel { min-height: 150px; }
+.dl-row { flex-wrap: wrap; }
+.dl-row .seg.grow { flex: 1 1 auto; min-width: 0; }
+.dl-row .seg button { flex: 1 1 auto; padding: 0 9px; white-space: nowrap; }
+.page-assets [data-r="q"] { flex: 1 1 92px; }
+.acrow .label { text-transform: lowercase; line-height: 1.25; } .acrow .label::first-letter { text-transform: uppercase; }
+.page-autocut .chips { padding: 0; }
+/* o botão que faz o trabalho fica sempre à vista */
+.page-autocut .panel { overflow: visible; }
+.page-autocut .acgo { position: sticky; bottom: -8px; z-index: 2; background: var(--card); padding: 5px 0; margin: -3px 0; }
+.cv-wrap .cv-go { position: sticky; bottom: 0; z-index: 2; background: #0a1020; padding: 4px 0; margin-top: -4px; margin-bottom: -4px; }
+.pal .field { flex-shrink: 0; }
+/* desenhos crescem e encolhem com a altura */
+.cv-box { max-width: clamp(210px, calc(100vh - var(--fora) - 400px), 460px); }
+.tl-prev { max-width: clamp(200px, calc((100vh - var(--fora) - 370px) * 1.78), 480px); }
+.tk-wrap canvas { max-width: max(240px, calc((100vh - var(--fora) - 210px) * 1.78)); margin: 0 auto; }
+
+/* ---------- ESTREITO ---------- */
+@media (max-width: 459px) {
+  .page-binds > .binds-panel { min-height: 230px; }
+  /* 8 ferramentas em duas linhas de 4 */
+  .tl .seg[data-r="sec"] { flex-wrap: wrap; }
+  .tl .seg[data-r="sec"] button { flex: 1 0 25%; height: 26px; }
+  .tl .seg[data-r="sec"] button:nth-child(4n+1) { border-left: 0; }
+  .tl .seg[data-r="sec"] button:nth-child(n+5) { border-top: 1px solid var(--line-2); }
+}
+@media (max-width: 350px) {
+  .hubtabs { padding: 4px 3px; gap: 1px; }
+  .hubtabs button { flex: 1 1 auto; min-width: 0; padding: 0; font-size: 9.5px; letter-spacing: -.02em !important; }
+}
+/* abas em duas linhas de 4, para o nome aparecer inteiro */
+@media (max-width: 320px), (max-width: 430px) and (max-height: 470px) {
+  .hubtabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: hidden; }
+  .hubtabs button { height: 21px; padding: 0; font-size: 10.5px; letter-spacing: 0 !important; }
+}
+
+/* ---------- BAIXO: título e abas numa linha, ferramentas noutra, rodapé some ---------- */
 @media (max-height: 470px) {
-  body { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; grid-template-rows: 28px minmax(0, 1fr) auto; }
+  :root { --fora: 66px; }
+  body { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; grid-template-rows: auto minmax(0, 1fr) auto; }
   .chrome { display: contents; }
   .brand { font-size: 0; gap: 0; padding: 0 2px 0 9px; align-self: center; }
   .chrome .ver, .chrome .spacer, .status { display: none; }
@@ -241,6 +314,9 @@ button, input, select { letter-spacing: 0 !important; }
   .hubtabs { grid-row: 1; grid-column: 2; padding: 2px 4px; border: 0; }
   #pin { grid-row: 1; grid-column: 4; } #popout { grid-row: 1; grid-column: 5; }
   .hubtabs button { height: 24px; }
+  /* sem a barra de status, a aba Tempo mostra se está contando */
+  .hubtabs button.tone-on::after, .hubtabs button.tone-bad::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 4px; border-radius: 9px; background: var(--ok); vertical-align: 1px; }
+  .hubtabs button.tone-bad::after { background: #ff8a8f; }
   .pages, .outbox { grid-row: 2; grid-column: 1 / -1; border-top: 1px solid var(--line); }
   #dock { grid-row: 3; grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; padding: 1px 6px; }
   .dmsg { display: contents; } .dmsg .quick, .dmsg .msg:empty { display: none; }
@@ -259,69 +335,70 @@ button, input, select { letter-spacing: 0 !important; }
   .tool .msg { margin: 2px 0 0; } .tool .msg:first-child { margin: 0; }
   .btn, .toolrow .save, .toolrow .fxsave, .toolrow .icon, .row2 .btn, .tl .row2 .btn, .cv-wrap .row2 .btn, .dl-form .go { height: 25px; }
   .toolrow .icon { width: 25px; flex-basis: 25px; }
+  .dl-row { margin-bottom: 4px; }
   .seg button { height: 24px; } .field, .field.sm, .list-head .field.sm, .tl-row > .field, .check, .range .t { height: 25px; }
   .chips button, .cv-presets button { height: 20px; padding: 0 8px; }
   .bind .brow { padding: 4px 6px; } .frow { padding-top: 3px; padding-bottom: 3px; }
   .tl, .cv-wrap, .tl-sec { gap: 5px; }
   .acwave { height: 64px; }
+  .page-autocut .hint, .tl-hint, .cv-val { display: none; }
+  .page-autocut .acgo { bottom: -4px; }
   .dialog { max-height: calc(100vh - 12px); overflow-y: auto; }
+  .cv-box { max-width: max(150px, calc(100vh - 150px)); }
+}
+@media (max-width: 430px) and (max-height: 470px) {
+  .hubtabs { padding: 1px 2px; gap: 0 1px; } .hubtabs button { height: 19px; font-size: 10px; }
+  .ib.top { width: 20px; padding: 3px; margin-right: 2px; } .langsw { margin-right: 1px; }
+}
+@media (max-width: 300px) and (max-height: 470px) { .hubtabs button { font-size: 9px; letter-spacing: -.02em !important; } }
+
+/* ---------- BAIXO E ESTREITO: a página inteira rola, em vez de espremer a lista ---------- */
+@media (max-height: 470px) and (max-width: 459px) {
+  .page > .panel { flex-shrink: 0; }
+  .page > .binds-panel { flex: 1 0 auto; }
+  .page > .binds-panel .list-scroll { overflow: visible; }
+  .page-binds .toolrow .save, .page-binds .toolrow .fxsave { flex: 1 1 88px; min-width: 0; padding: 0 4px; }
+  .page-binds .toolrow .mode { flex: 1 1 160px; }
+  .page-binds .chips, .page-autocut .chips { flex-wrap: nowrap; overflow-x: auto; }
 }
 
-/* baixo e largo: duas colunas */
+/* ---------- DUAS COLUNAS: baixo e largo, médio e largo, ou largo de qualquer altura ---------- */
+@media (max-height: 470px) and (min-width: 460px), (max-height: 600px) and (min-width: 560px), (min-width: 700px) {
+  .page-download, .page-assets, .page-watch { flex-direction: row; overflow: hidden; }
+  .page-download > .panel.tool, .page-assets > .panel.tool, .page-watch > .panel.tool { flex: 0 0 46%; max-width: 440px; align-self: flex-start; max-height: 100%; overflow-y: auto; }
+  .page-download > .binds-panel, .page-assets > .binds-panel, .page-watch > .binds-panel { flex: 1 1 0; min-width: 0; min-height: 0; }
+
+  .page-binds .toolrow { flex-wrap: nowrap; }
+  .page-binds .toolrow .save, .page-binds .toolrow .fxsave { flex: 1 1 0; }
+  .page-binds .toolrow .mode { flex: 0 0 clamp(176px, 30%, 300px); }
+  .page-binds .binds { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); column-gap: 10px; }
+  .page-binds .bind { min-width: 0; }
+
+  .tm { flex-direction: row; align-items: flex-start; overflow: hidden; }
+  .tm > * { flex: 1 1 0; min-width: 0; max-height: 100%; overflow-y: auto; }
+
+  .page-autocut .ac { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 16px; align-items: center; }
+  .page-autocut .acrow { grid-template-columns: minmax(84px, 38%) minmax(0, 1fr) 42px; gap: 6px; }
+  .page-autocut [data-r="where"], .page-autocut [data-r="presets"], .page-autocut .acwave, .page-autocut .acinfo, .page-autocut .ac .row2, .page-autocut .ac .hint { grid-column: 1 / -1; }
+
+  /* desenho à esquerda, parado; controles à direita. A última linha (1fr) absorve a altura do desenho */
+  .page-curves .cv-wrap, .page-tools [data-sec="draw"]:not([hidden]) { display: grid; grid-template-rows: repeat(10, min-content) 1fr; gap: 0 10px; align-content: start; }
+  .page-curves .cv-wrap { grid-template-columns: minmax(0, min(46%, calc(100vh - var(--fora) - 18px), 480px)) minmax(0, 620px); }
+  .page-curves .cv-wrap > * { grid-column: 2; margin: 0 2px 6px 0; }
+  .page-curves .cv-wrap > .cv-box { grid-column: 1; grid-row: 1 / span 11; width: 100%; max-width: none; margin: 0; position: sticky; top: 0; align-self: start; }
+  .page-curves .cv-wrap > .cv-go { padding: 0; }
+  .page-curves .cv-presets { justify-content: flex-start; }
+
+  .page-tools [data-sec="draw"]:not([hidden]) { grid-template-columns: minmax(0, min(44%, 520px)) minmax(0, 620px); }
+  .page-tools [data-sec="draw"] > * { grid-column: 2; margin-bottom: 6px; }
+  .page-tools [data-sec="draw"] > .tl-prev { grid-column: 1; grid-row: 1 / span 11; position: sticky; top: 0; align-self: start; max-width: none; margin: 0; }
+  .page-tools [data-sec="draw"] .chips { justify-content: flex-start; }
+  /* as outras ferramentas têm poucos botões: não esticam até a borda */
+  .page-tools .tl > .tl-sec:not([data-sec="draw"]) { width: 100%; max-width: 640px; margin: 0 auto; }
+}
 @media (max-height: 470px) and (min-width: 460px) {
   #dock { flex-wrap: nowrap; }
   .dmsg .msg { order: 2; flex: 0 1 auto; max-width: 32%; margin: 0 6px; }
-  .page-download, .page-assets, .page-watch { flex-direction: row; }
-  .page-download > .panel, .page-assets > .panel, .page-watch > .panel { flex: 1 1 0; min-width: 0; min-height: 0; overflow-y: auto; }
-  .page-download > .binds-panel, .page-assets > .binds-panel, .page-watch > .binds-panel { overflow: hidden; }
-  .page-assets > .panel.tool { flex: 0 0 44%; }
-
-  .page-autocut .ac { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; align-items: center; }
-  .page-autocut .acrow { grid-template-columns: 1fr 1fr 44px; gap: 6px; }
-  .page-autocut .acrow .label { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .page-autocut [data-r="where"], .page-autocut [data-r="presets"], .page-autocut .acwave, .page-autocut .acinfo { grid-column: 1 / -1; }
-
-  .page-curves .cv-wrap { display: grid; grid-template-columns: min(46%, calc(100vh - 76px)) minmax(0, 1fr); grid-auto-rows: min-content; gap: 5px 8px; align-content: start; }
-  .page-curves .cv-wrap > * { grid-column: 2; margin-right: 2px; }
-  .page-curves .cv-box { grid-column: 1; grid-row: 1 / span 9; width: 100%; max-width: none; margin: 0; position: sticky; top: 0; }
-  .page-curves .cv-presets { justify-content: flex-start; }
-
-  .page-tools [data-sec="draw"]:not([hidden]) { display: grid; grid-template-columns: 44% minmax(0, 1fr); gap: 5px 8px; align-items: start; }
-  .page-tools [data-sec="draw"] > * { grid-column: 2; }
-  .page-tools [data-sec="draw"] > .tl-prev { grid-column: 1; grid-row: 1 / span 9; position: sticky; top: 0; max-width: none; }
-}
-@media (max-height: 470px) {
-  .page-autocut .row2:has([data-r="cut"]) { position: sticky; bottom: 0; z-index: 2; grid-column: 1 / -1; background: var(--card); padding: 4px 0; }
-  .page-autocut .hint, .tl-hint, .cv-val { display: none; }
-  .page-autocut .panel { overflow: visible; }
-}
-@media (max-height: 470px) and (min-width: 460px) {
-  .page-binds .toolrow { flex-wrap: nowrap; } .page-binds .toolrow .mode { flex: 0 0 170px; } .page-binds .toolrow .save, .page-binds .toolrow .fxsave { flex: 1 1 0; }
   .page-binds .binds-panel .panel-bar { height: 20px; border: 0; } .page-binds .chips { padding-bottom: 3px; }
-  .page-binds .binds { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); column-gap: 10px; }
-  .page-binds .bind { min-width: 0; }
-  .page-autocut .acrow { grid-template-columns: 112px minmax(0, 1fr) 42px; }
-  .dl-row .seg button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px !important; padding: 0 3px; }
+  .page-autocut .ac { gap: 5px 14px; }
 }
-/* baixo e estreito: a página inteira rola, em vez de espremer a lista */
-@media (max-height: 470px) and (max-width: 459px) {
-  .page-binds, .page-download, .page-assets, .page-watch { overflow-y: auto; }
-  .page > .panel { flex-shrink: 0; }
-  .page > .binds-panel { flex: 1 0 auto; min-height: 150px; }
-  .page > .binds-panel .list-scroll { overflow: visible; }
-  .page-binds .toolrow { flex-wrap: nowrap; } .page-binds .toolrow .save, .page-binds .toolrow .fxsave { flex: 1 1 0; min-width: 0; padding: 0 4px; }
-  .page-binds .toolrow .mode { flex: 0 1 132px; min-width: 0; } .page-binds .toolrow .mode button { min-width: 0; padding: 0 3px; overflow: hidden; text-overflow: ellipsis; font-size: 10px !important; }
-  .page-binds .chips, .page-autocut .chips { flex-wrap: nowrap; overflow-x: auto; }
-  .page-curves .cv-box { max-width: min(100%, calc(100vh - 110px)); min-width: 130px; }
-  .acrow .label { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dl-row .seg button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-}
-/* estreito: as abas encolhem até caber */
-@media (max-width: 350px) {
-  .hubtabs button { flex: 1 1 auto; min-width: 0; padding: 0; letter-spacing: -.02em !important; }
-  .hubtabs { overflow: hidden; }
-  .tl .seg[data-r="sec"] button { font-size: 9.5px !important; padding: 0 1px; min-width: 0; }
-}
-@media (max-width: 350px) and (max-height: 470px) { .hubtabs button { font-size: 8.8px; } .hubtabs { padding: 2px 1px; gap: 0; } .ib.top { width: 20px; padding: 3px; margin-right: 2px; } }
-@media (max-width: 340px) and (max-height: 470px) { .page-binds .toolrow { flex-wrap: wrap; } .page-binds .toolrow .mode { flex: 1 1 100%; } }
-@media (max-height: 470px) { .page-autocut .row2:has([data-r="cut"]) { bottom: -4px; } }

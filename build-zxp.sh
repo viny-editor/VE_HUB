@@ -33,6 +33,7 @@ trap 'rm -rf "$STAGE"' EXIT
 # só o que o Premiere precisa
 cp -R CSXS client host bin helper mogrt README.md "$STAGE/"
 find "$STAGE" -name '.DS_Store' -delete
+rm -rf "$STAGE"/helper/layout "$STAGE"/helper/test-*.mjs      # testes e fotos do guia ficam só no repositório
 
 mkdir -p dist
 rm -f "$OUT"

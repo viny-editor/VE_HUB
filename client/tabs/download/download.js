@@ -179,7 +179,7 @@
 
   // ---------- projeto ----------
   async function refreshProject() {
-    var p = await VE.jsx('vh_projectPath()');
+    var p = await VE.project();
     state.projectDir = /\.prproj$/i.test(p || '') ? path.dirname(p) : '';
   }
   function binFor(kind, range) {
@@ -304,7 +304,7 @@
     if (DEMO) txt = '~/Projetos/Cliente/YT Downloads';
     txt = '→ ' + txt + '  ·  bin ' + ROOT_BIN + ' ▸ ' + binFor(state.kind, state.range);
     var el = r('destPath');
-    if (el.textContent !== txt) { el.textContent = txt; el.title = txt; }
+    if (el.__text !== txt) { el.__text = txt; el.textContent = txt; el.title = txt; }        // comparar com a tela não serve: em inglês ela é outra
   }
   function renderBadge() {
     var n = state.jobs.filter(function (j) { return ACTIVE.indexOf(j.status) >= 0; }).length;

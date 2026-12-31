@@ -6,13 +6,28 @@
   'use strict';
   var TPS = 254016000000;   // ticks por segundo do Premiere
 
+  var STRAIGHT = [{ x: 0, y: 0, ox: 1 / 3, oy: 1 / 3 }, { x: 1, y: 1, ix: 2 / 3, iy: 2 / 3 }];
+
   function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
   function isArr(v) { return Array.isArray(v); }
   function supported(v) { return typeof v === 'number' || (isArr(v) && v.length === 2); }
 
   // Posição: entre dois keyframes o Premiere só anda para a frente no caminho. Onde a curva
   // vira (passa do ponto, quica), ela é cortada ali, sem mudar o desenho, e ganha um keyframe.
+  // um desvio de até 3% é da mão ao puxar a alça: fica reto, senão nasceria um keyframe colado na ponta
+  function steady(points) {
+    if (points.length !== 2) return points;           // Quicar e Elástico têm saltos pequenos de propósito
+    var q = points.map(function (p) { return { x: p.x, y: p.y, ix: p.ix, iy: p.iy, ox: p.ox, oy: p.oy }; });
+    for (var i = 0; i < q.length - 1; i++) {
+      var a = q[i], b = q[i + 1], lo = Math.min(a.y, b.y), hi = Math.max(a.y, b.y);
+      if (Math.min(a.oy, b.iy) < lo - 0.03 || Math.max(a.oy, b.iy) > hi + 0.03) continue;
+      a.oy = clamp(a.oy, lo, hi);
+      b.iy = clamp(b.iy, lo, hi);
+    }
+    return q;
+  }
   function turns(points) {
+    points = steady(points);
     var out = [points[0]];
     for (var i = 0; i < points.length - 1; i++) {
       var a = out[out.length - 1], b = points[i + 1];
@@ -77,6 +92,7 @@
     for (var s = 0; s < orig.length - 1; s++) {
       var a = orig[s], b = orig[s + 1], a0 = Number(a.ticks), D = Number(b.ticks) - a0;
       var spatial = isArr(a.v), curve = spatial ? turns(points) : points;
+      if (curve.length > 2 && D < 0.08 * TPS) curve = STRAIGHT;     // em até 2 quadros não cabe quique
       var rel = curve.map(function (p) { return Math.round(p.x * D); });
       var delta = spatial ? Math.hypot(b.v[0] - a.v[0], b.v[1] - a.v[1]) : b.v - a.v;
       if (spatial) {
@@ -117,7 +133,34 @@
       .concat(orig.map(function (k) { return 'L ' + k.ticks; })).join('\n');
   }
 
-  var api = { apply: apply, remove: remove, supported: supported, TPS: TPS };
+  // sem registro do Hub (a curva veio do gráfico do Effect Controls): tira os keyframes que uma das
+  // curvas prontas criou no meio, reconhecidos pelo tempo e pelo valor. keys: [{t (s), v}]
+  function strip(keys, curves) {
+    if (keys.length < 3 || !keys.every(function (k) { return supported(k.v); })) return keys;
+    var spatial = isArr(keys[0].v), out = [keys[0]];
+    var shapes = curves.map(function (c) { return spatial ? turns(c) : c; }).filter(function (c) { return c.length > 2; });
+    function gap(k, a, b, y) {
+      return spatial ? Math.hypot(k.v[0] - a.v[0] - (b.v[0] - a.v[0]) * y, k.v[1] - a.v[1] - (b.v[1] - a.v[1]) * y) : Math.abs(k.v - a.v - (b.v - a.v) * y);
+    }
+    for (var i = 0; i < keys.length - 1;) {
+      var end = i + 1;
+      shapes.forEach(function (c) {
+        var e = i + c.length - 1, a = keys[i], b = keys[e];
+        if (e <= end || !b) return;
+        var slack = 0.002 * gap(b, a, b, 0) + 1e-6;
+        for (var j = 1; j < c.length - 1; j++) {
+          var k = keys[i + j];
+          if (Math.abs(k.t - a.t - (b.t - a.t) * c[j].x) > 1e-4 || gap(k, a, b, c[j].y) > slack) return;
+        }
+        end = e;
+      });
+      out.push(keys[end]);
+      i = end;
+    }
+    return out;
+  }
+
+  var api = { apply: apply, strip: strip, remove: remove, supported: supported, TPS: TPS };
   if (typeof module !== 'undefined' && module.exports && typeof window === 'undefined') module.exports = api;
   else root.VECurvasNative = api;
 })(typeof window !== 'undefined' ? window : this);

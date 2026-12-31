@@ -14,12 +14,13 @@ Hub de ferramentas para o Adobe Premiere Pro, no macOS e no Windows (experimenta
 | **DOWNLOAD** | Cola o link do YouTube e o plugin baixa sozinho, com o `yt-dlp` (vídeo 1080p/720p/máx ou áudio WAV/MP3, inteiro ou só um trecho). Quando termina, importa no projeto em `YT Downloads ▸ Vídeos / SFX / B-roll` e, se quiser, já coloca no playhead. |
 | **ASSETS** | Linka suas pastas de SFX e assets e navega por elas dentro do Premiere: ouve o áudio com um clique, busca em todas as subpastas, filtra por áudio / vídeo / imagem e **arrasta direto para a timeline** (ou dá duplo clique para cair no playhead, numa track livre). |
 | **Barra de ícones** (fixa embaixo, em todas as abas) | Ferramentas rápidas: camada de ajuste (por cima da seleção), texto, colar imagem do clipboard (o PNG fica em `VE_IMAGENS` na pasta do projeto), congelar quadro, aninhar, desaninhar, duplicar na track de cima, encaixar no quadro, espelhar, Transform, e copiar/colar estilo (no tempo original, ajustado ao clip ou no fim). |
-| **WATCH** | Liga uma pasta do Finder ao projeto, vigia as subpastas marcadas e importa o que chegar para bins com o mesmo nome. |
-| **TOOLS** | Marcar as batidas no próprio clip da música, bounce (entrada/saída), texto animado e contador de números como modelos `.mogrt` editáveis em Properties (pasta `mogrt/`, gerados por `helper/criar-mogrt.jsx` + `helper/ajustar-mogrt.py`). |
-| **CURVAS** | Editor de curva livre em Valor ou Velocidade (pontos, alças e curvas salvas, mais os prontos) aplicado entre os keyframes dos clips selecionados. No Mac com Apple Silicon e no Windows grava o ease nativo nos keyframes (⌘Z ou Ctrl+Z desfaz) e mostra o gráfico em cima dos keyframes do Effect Controls, acompanhando seleção, zoom e rolagem, para arrastar as alças ali. Um botão ao lado do funil, embaixo do Effect Controls, abre sem precisar do Hub. F9 / Shift+F9 / ⌘⇧F9 suavizam os keyframes escolhidos (chegada, saída), e o botão direito tem curvas prontas e salvas (com o mod Better Premiere instalado, o F9 fica com ele). Esse gráfico direto, o botão, o F9 e o menu precisam do Premiere 27.0; nas outras versões fica o gráfico anterior. **Tirar curva** deixa só os seus keyframes, com movimento linear. |
-| **PARENT** | Um clipe (filho) segue Posição, Escala e Rotação de outro (pai), num segundo efeito Motion calculado. Com o Hub aberto, o que mudar no pai ou no filho recalcula sozinho. |
-| **TRACK** | Rastreia pontos ou uma área de um vídeo (Mac com Apple Silicon e `ffmpeg`). Outros clipes passam a seguir o ponto, dá para criar um null ou estabilizar o próprio vídeo (Travar / Suavizar), e dá para marcar direto no Program Monitor. |
+| **WATCH** | Liga uma pasta do Finder ao projeto, vigia as subpastas marcadas e importa o que chegar para bins com o mesmo nome. **Organizar projeto** leva o que está solto no projeto para as pastas padrão (Nest, Sequências, Sfx, Trilha Sonora, Renders, Assets, Outros), na hora ou sozinho. |
+| **TOOLS** | Marcar as batidas no próprio clip da música, bounce (entrada/saída), texto animado e contador de números como modelos `.mogrt` editáveis em Properties (pasta `mogrt/`, gerados por `helper/criar-mogrt.jsx` + `helper/ajustar-mogrt.py`), legendas e escala. **Parent** e **Track** também ficam aqui. |
+| **CURVAS** | Editor de curva livre em Valor ou Velocidade (pontos, alças e curvas salvas, mais os prontos) aplicado entre os keyframes dos clips selecionados. No Mac com Apple Silicon e no Windows grava o ease nativo nos keyframes (⌘Z ou Ctrl+Z desfaz) e mostra o gráfico em cima dos keyframes do Effect Controls, acompanhando seleção, zoom e rolagem, para arrastar as alças ali. No Mac, o gráfico abre na propriedade que tem keyframes escolhidos no Effect Controls, suaviza várias propriedades de uma vez e tem Quicar e Elástico. Um botão ao lado do funil, embaixo do Effect Controls, abre sem precisar do Hub. F9 / Shift+F9 / ⌘⇧F9 suavizam os keyframes escolhidos (chegada, saída), e o botão direito tem curvas prontas e salvas (com o mod Better Premiere instalado, o F9 fica com ele). Esse gráfico direto, o botão, o F9 e o menu precisam do Premiere 27.0; nas outras versões fica o gráfico anterior. **Tirar curva** deixa só os seus keyframes, com movimento linear. |
+| **TOOLS › Parent** | Um clipe (filho) segue Posição, Escala e Rotação de outro (pai), num segundo efeito Motion calculado. Com o Hub aberto, o que mudar no pai ou no filho recalcula sozinho. |
+| **TOOLS › Track** | Rastreia pontos ou uma área de um vídeo (Mac com Apple Silicon e `ffmpeg`). Outros clipes passam a seguir o ponto, dá para criar um null ou estabilizar o próprio vídeo (Travar / Suavizar), e dá para marcar direto no Program Monitor. |
 | **AUTOCUT** | Tira os silêncios do clip de voz selecionado: ANALISAR mostra numa barra o que sai, CORTAR corta e junta (ou deixa o buraco). Volume do silêncio, duração mínima e folga ajustáveis. Precisa do ffmpeg. |
+| **TEMPO** | Conta quanto tempo você passa em cada projeto. Você dá o play, ou ele conta sozinho sempre que você usa o Premiere, e pausa depois de 2, 5, 10 ou 15 minutos sem uso. Os minutos parados não entram na conta. |
 
 ## Uso rápido
 
@@ -34,7 +35,18 @@ Hub de ferramentas para o Adobe Premiere Pro, no macOS e no Windows (experimenta
 - **PASTA DO PROJETO** salva ao lado do `.prproj`, em `YT Downloads`. **DOWNLOADS** salva em `~/Downloads`.
 - A fila continua andando e importando mesmo com outra aba aberta.
 
-**TRACK**
+**WATCH › Organizar projeto**
+- **Organizar projeto** leva o que está solto para as pastas padrão: nests, sequências, efeitos sonoros, músicas, renders, imagens e o resto. Usa as pastas que você já tem (nomes em português ou inglês) e cria as que faltam.
+- Só mexe no que está solto, em nest que ficou no meio das sequências e em música que ficou no meio dos efeitos (ou o contrário). Bruto, voz e o que você guardou em outra pasta ficam onde estão.
+- **Desfazer** devolve tudo. No desfazer do próprio Premiere, cada item movido é um passo.
+- **Organizar sozinho o que chegar** faz o mesmo poucos segundos depois que aparece um nest, sequência, som ou render novo. Vem desligado. Se você levar um item para outro lugar, o Hub respeita.
+
+**TEMPO**
+- **Eu dou o play** ou **Automático**. A contagem continua com o Hub fechado.
+- Usar é mexer no Premiere ou deixar a timeline tocando. No Windows, só valem como uso o playhead, as edições e a troca de sequência.
+- Clique num projeto da lista para ver dia a dia.
+
+**TOOLS › Track**
 - Pare o playhead sobre o vídeo e use **Marcar no Program Monitor** (ou **Pegar quadro do playhead**). Marque **Pontos** ou **Área** e escolha **Para trás**, **Os dois** ou **Para frente**.
 - Se o rastreio se perder, o playhead volta ao último quadro bom: arraste a marca e rastreie de novo na mesma direção. O que já estava certo é mantido.
 - Depois: **Selecionados seguem**, **Criar null**, **Travar** ou **Suavizar**. **Tirar dos clipes selecionados** remove o segundo Motion.
@@ -169,9 +181,9 @@ Usa o mesmo certificado Viny Edits do VE_BINDS (`../VE_BINDS-signing`).
 
 ## Limitações
 
-- Feito e testado no macOS. O suporte a Windows é experimental (veja abaixo).
+- Feito e testado no macOS. O suporte a Windows é experimental (veja abaixo). As novidades da 1.29 ainda não foram testadas no Windows.
 - DOWNLOAD precisa do `yt-dlp`, `ffmpeg` e `deno` instalados.
-- O ease nativo e o gráfico no Effect Controls existem no Mac com Apple Silicon e no Windows; o TRACK e a marcação no Program Monitor, só no Mac com Apple Silicon. Tudo foi testado apenas no Premiere Pro 27.0.1.
+- O ease nativo e o gráfico no Effect Controls existem no Mac com Apple Silicon e no Windows; o TRACK e a marcação no Program Monitor, só no Mac com Apple Silicon. Tudo foi testado apenas no Premiere Pro 27.0.1. O Hub não foi testado no Premiere (Beta).
 - A biblioteca nativa usa funções internas do Premiere, que não são uma API pública da Adobe: uma atualização pode quebrá-la. Se ela não encontrar o que precisa, a CURVAS escreve quadro a quadro e o botão do gráfico some; a marcação no monitor pode falhar (marque pelo painel).
 
 ## Legendas (Tools › Legendas)
@@ -187,6 +199,16 @@ python3 -m venv "$HOME/Library/Application Support/VE_HUB/whisper"
 Para usar um `mlx-whisper` que já existe, grave `{"python": "/caminho/do/venv/bin/python"}` em `~/Library/Application Support/VE_HUB/captions.json`.
 
 AUTOCUT: corta só as tracks selecionadas ou todas; **DESFAZER AUTOCUT** volta o último corte usando o desfazer do Premiere (só enquanto o painel estiver aberto). Faixas de legenda não são cortadas.
+
+Novidades da 1.29:
+- **WATCH › Organizar projeto**: um clique leva nests, sequências, sons, músicas, renders e imagens soltos para as pastas padrão, com desfazer. Também faz isso sozinho com o que chegar (vem desligado).
+- Aba **TEMPO**: horas por projeto, com botão de play ou contagem automática, e pausa quando você para de usar o Premiere. Conta mesmo com o Hub fechado.
+- **CURVAS** no Mac: as alças do gráfico de velocidade funcionam como no After Effects, cada lado só vai até o meio. O gráfico abre nos keyframes escolhidos no Effect Controls, em qualquer propriedade (blur, opacidade...), e suaviza várias de uma vez. **Quicar** e **Elástico** estão no gráfico e no botão direito.
+- Editor da **CURVAS** no painel, no Mac e no Windows: a vista Velocidade tem as mesmas alças do After Effects.
+- **PARENT** e **TRACK** foram para dentro da **TOOLS**.
+- Mais leve: no Mac em que foi medido, o Hub caiu de 368 MB para 197 MB de memória, e a prévia do texto não fica mais rodando o tempo todo.
+- Layout novo para todos os tamanhos de painel, a partir de 260 px de largura.
+- A biblioteca do Windows é a mesma da 1.28, então as mudanças do gráfico são só no Mac. Nada desta versão foi testado no Windows.
 
 Novidades da 1.28.1:
 - Mac: o gráfico acompanha o **PT | EN** na hora também com a marcação no Program Monitor aberta.

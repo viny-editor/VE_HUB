@@ -1,4 +1,4 @@
-/* Aba TRACK: rastreia um ponto ou uma área de um vídeo e usa o movimento na sequência.
+/* TRACK (na aba TOOLS): rastreia um ponto ou uma área de um vídeo e usa o movimento na sequência.
  * O quadro aparece aqui no painel; o rastreio roda no vídeo original (ffmpeg + bin/ve-track), as
  * contas ficam em math.js e a gravação em host.jsx (vr_*): um segundo Motion, que Cmd+Z tira.
  */
@@ -44,7 +44,7 @@
         '<div class="tk-line"><span class="check" data-k="position"><i></i>Posição</span><span class="check" data-k="scale"><i></i>Escala</span>' +
           '<span class="check" data-k="rotation"><i></i>Rotação</span></div>' +
         '<div class="row2"><button class="btn red save" data-do="follow" title="Os clipes selecionados na timeline passam a acompanhar o ponto">Selecionados seguem</button>' +
-          '<button class="btn save" data-do="null" title="Cria um clipe vazio que acompanha o ponto; use a aba Parent para prender clipes nele">Criar null</button></div>' +
+          '<button class="btn save" data-do="null" title="Cria um clipe vazio que acompanha o ponto; use o Parent para prender clipes nele">Criar null</button></div>' +
         '<p class="tk-note">Estabilizar o próprio vídeo rastreado:</p>' +
         '<div class="row2"><button class="btn save" data-do="lock" title="O ponto fica parado">Travar</button>' +
           '<button class="btn save" data-do="smooth" title="Tira o tremor e mantém o movimento da câmera">Suavizar</button></div>' +
@@ -353,7 +353,7 @@
     if (res.clip.count !== values.length) return status('O null ficou com outra duração. Desfaça (Cmd+Z) e tente de novo.', 'err');
     var c = res.clip;
     await write([{ id: c.id, name: c.name, track: c.track, start: c.start, values: rows(values) }], true);
-    status('Null criado em V' + (c.track + 1) + ' e selecionado. Na aba Parent, prenda nele o que deve acompanhar.', 'ok');
+    status('Null criado em V' + (c.track + 1) + ' e selecionado. No Parent, prenda nele o que deve acompanhar.', 'ok');
   }
 
   async function steady(sigma) {
@@ -670,5 +670,5 @@
     u.r('smooth').addEventListener('change', save);
   }
 
-  VE.tab({ id: 'track', label: 'TRACK', html: HTML, init: init, show: function () { paint(); } });
+  VE.tool({ id: 'track', label: 'Track', title: 'Track — Rastreia um ponto ou uma área do vídeo e usa o movimento', html: HTML, init: init, show: function () { paint(); } });
 })();

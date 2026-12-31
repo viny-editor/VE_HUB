@@ -1,4 +1,5 @@
 /* Aba TOOLS — batidas da música, bounce, textos animados, contador e legendas.
+ * Parent e Track também moram aqui: cada um é um módulo próprio que se registra com VE.tool.
  * Textos e contador são modelos .mogrt (pasta mogrt/), editáveis no Premiere.
  */
 (function () {
@@ -27,6 +28,7 @@
         '<button data-s="count" title="Contador — Números subindo ou descendo, com prefixo e sufixo">Contador</button>' +
         '<button data-s="cap" title="Legendas — Transcreve a voz do clip selecionado e cria a faixa de legendas">Legendas</button>' +
         '<button data-s="scale" title="Escala — Linha pontilhada com bordas e a medida, para dar noção de tamanho">Escala</button>' +
+        VE.tools.map(function (t) { return '<button data-s="' + t.id + '" title="' + t.title + '">' + t.label + '</button>'; }).join('') +
       '</div>' +
       '<p class="msg" data-r="msg"></p>' +
 
@@ -81,6 +83,8 @@
         '<p class="tl-hint">Depois de criado, mude texto, fonte, cor e tamanho em Properties. Esticar a camada mantém a entrada e a saída.</p>' +
         '<div class="row2"><button class="btn red save" data-r="create">Criar no playhead</button></div>' +
       '</div>' +
+      // por último: os nomes (data-r) das ferramentas acima são achados primeiro
+      VE.tools.map(function (t) { return '<div class="tl-sec" data-sec="' + t.id + '" hidden>' + t.html + '</div>'; }).join('') +
     '</div>';
 
   function status(m, k) { ui.status(m, k); }
@@ -175,12 +179,24 @@
     };
   }
 
+  // A prévia toca duas vezes quando algo muda (ou enquanto o mouse está em cima) e para com o texto inteiro
+  // na tela: animar sem parar custava uns 20% de um núcleo com a aba aberta.
+  var frameId = 0, loops = 0;
+  function drawing() { return ui && !ui.page.hidden && (prefs.sec === 'text' || prefs.sec === 'count'); }
+  function play() {
+    prevStart = performance.now(); loops = 0;
+    if (!frameId && drawing()) frameId = requestAnimationFrame(preview);
+  }
   function preview(now) {
-    requestAnimationFrame(preview);
-    if (!ui || ui.page.hidden || busy || (prefs.sec !== 'text' && prefs.sec !== 'count')) return;
+    frameId = 0;
+    if (!drawing()) return;
     var o = options(), t = (now - prevStart) / 1000;
-    if (t > o.dur + 0.5) { prevStart = now; t = 0; }
+    if (t > o.dur + 0.5) {
+      prevStart = now; t = 0;
+      if (++loops >= 2 && !r('prev').matches(':hover')) return VEAnim.draw(r('prev'), o, Math.max(0, o.dur - 0.35));
+    }
     VEAnim.draw(r('prev'), o, Math.max(0, Math.min(t, o.dur)));
+    frameId = requestAnimationFrame(preview);
   }
 
   // o resultado é um modelo do Premiere: tudo continua editável em Properties
@@ -289,6 +305,19 @@
     };
   }
 
+  function section(id) { return ui.page.querySelector('[data-sec="' + id + '"]'); }
+  // a ferramenta registrada que está aberta (Parent, Track), se for o caso
+  function guest() { return VE.tools.filter(function (t) { return t.id === prefs.sec; })[0]; }
+  function showGuest() {
+    var t = guest();
+    if (!t) return;
+    if (!t._ui) {
+      t._ui = VE.makeUI(t, section(t.id), null);
+      try { t.init(t._ui); } catch (e) { t._ui.status(String(e.message || e), 'err'); console.error(e); }
+    }
+    if (t.show) t.show(t._ui);
+  }
+
   function sync() {
     function on(name, val) {
       var b = r(name).querySelectorAll('button');
@@ -298,10 +327,12 @@
       }
     }
     on('sec', prefs.sec); on('every', prefs.every); on('btype', prefs.btype); on('edge', prefs.edge); on('style', prefs.style);
-    var drawing = prefs.sec === 'text' || prefs.sec === 'count';
+    var canvas = prefs.sec === 'text' || prefs.sec === 'count';
+    VE.tools.forEach(function (t) { section(t.id).hidden = prefs.sec !== t.id; });
+    r('msg').hidden = !!guest();                 // elas têm a própria linha de mensagem
     ui.page.querySelector('[data-sec="beat"]').hidden = prefs.sec !== 'beat';
     ui.page.querySelector('[data-sec="bounce"]').hidden = prefs.sec !== 'bounce';
-    ui.page.querySelector('[data-sec="draw"]').hidden = !drawing;
+    ui.page.querySelector('[data-sec="draw"]').hidden = !canvas;
     ui.page.querySelector('[data-sec="scale"]').hidden = prefs.sec !== 'scale';
     r('sdur').value = prefs.sdur;
     r('sdurv').textContent = Number(prefs.sdur).toFixed(2) + ' s';
@@ -319,6 +350,7 @@
     ['stroke', 'shadow', 'upper', 'plain', 'caps'].forEach(function (k) { r(k).classList.toggle('on', !!prefs[k]); });
     var sw = r('colors').querySelectorAll('.sw');
     for (var i = 0; i < sw.length; i++) sw[i].classList.toggle('on', sw[i].dataset.c === prefs.color);
+    play();
   }
 
   function init(u) {
@@ -328,6 +360,7 @@
       from: '0', to: '1000', prefix: '$', suffix: '', decimals: '0', sep: ',', font: 'Inter', color: '#ffffff',
       size: 0.11, pos: 0.5, dur: 3, stroke: true, shadow: true, lang: 'auto', stext: VE.t('2,5 METROS'), sfont: 'Bangers', sdur: 5, cwords: 4, upper: false, plain: false, caps: false }, DEMO ? {} : VE.loadJSON(PREFS_FILE, {}));
 
+    if (!section(prefs.sec) && prefs.sec !== 'text' && prefs.sec !== 'count') prefs.sec = 'beat';      // o Track, por exemplo, não existe no Windows
     if (FONTS.indexOf(prefs.font) < 0) prefs.font = FONTS[0];
     if (prefs.color === '#ff3d4f') prefs.color = '#b3342a';
     r('font').innerHTML = FONTS.map(function (f) { return '<option>' + f + '</option>'; }).join('');
@@ -336,7 +369,7 @@
     r('colors').innerHTML = COLORS.map(function (c) { return '<button class="sw" data-c="' + c + '" style="background:' + c + '"></button> '; }).join('');
     ['text', 'from', 'to', 'prefix', 'suffix', 'decimals', 'sep', 'font', 'lang', 'stext', 'sfont'].forEach(function (k) {
       r(k).value = prefs[k];
-      r(k).addEventListener('input', function () { prefs[k] = this.value; prevStart = performance.now(); save(); });
+      r(k).addEventListener('input', function () { prefs[k] = this.value; play(); save(); });
     });
     ['bdur', 'size', 'pos', 'dur', 'cwords', 'sdur'].forEach(function (k) {
       r(k).addEventListener('input', function () { prefs[k] = Number(this.value); sync(); save(); });
@@ -346,9 +379,9 @@
         var b = e.target.closest('button'); if (!b) return;
         var v = b.dataset.v || b.dataset.s;
         prefs[k] = k === 'every' ? Number(v) : v;
-        prevStart = performance.now();
         status('');
         save(); sync(); VE.releaseFocus();
+        if (k === 'sec') showGuest();
       });
     });
     r('colors').addEventListener('click', function (e) {
@@ -369,9 +402,9 @@
     r('create').addEventListener('click', guard(create));
     r('caption').addEventListener('click', guard(caption));
     r('screate').addEventListener('click', guard(createScale));
+    r('prev').addEventListener('mouseenter', play);
     sync();
-    requestAnimationFrame(preview);
   }
 
-  VE.tab({ id: 'tools', label: 'TOOLS', html: HTML, init: init });
+  VE.tab({ id: 'tools', label: 'TOOLS', html: HTML, init: init, show: function () { play(); showGuest(); } });
 })();

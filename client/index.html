@@ -11,7 +11,7 @@
 <body>
   <div class="chrome">
     <div class="brand"><i></i>Viny Edits Hub</div>
-    <span class="ver" title="Duplo clique para recarregar">v1.28</span>
+    <span class="ver" title="Duplo clique para recarregar">v1.29</span>
     <span class="spacer"></span>
     <button class="langsw" id="lang" title="Idioma — Troca os textos do Hub entre português e inglês"><b data-l="pt">PT</b><b data-l="en">EN</b></button>
     <button class="ib top" id="pin" hidden title="Sempre na frente — Mantém esta janela sobre o Premiere"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h6M8 3v5l-3 3.5h10L12 8V3M10 11.5V17"/></svg></button>
@@ -30,6 +30,7 @@
     <span><span class="dot" id="dot"></span><span id="conn">ONLINE</span></span>
     <span id="host">PPRO</span>
     <span id="dcord" class="flink" title="Status no Discord">DISCORD</span>
+    <span id="clock" class="flink" hidden title="Tempo neste projeto hoje — Abre a aba Tempo"></span>
     <span class="spacer"></span>
     <span id="foot"></span>
     <span class="upd" id="upd" hidden title="Abrir a página da versão nova"></span>
@@ -73,11 +74,13 @@
   <script src="core/fxdirect.js"></script>
   <script src="core/paste.js"></script>
   <script src="core/egg.js"></script>
+  <script src="core/timer.js"></script>
   <!-- Para criar uma aba nova: copie uma pasta de client/tabs/, mude o id e adicione a linha aqui.
-       A ordem das linhas é a ordem das abas. -->
+       A ordem das linhas é a ordem das abas. Parent e Track usam VE.tool: aparecem dentro da TOOLS (por isso vêm antes). -->
   <script src="tabs/binds/binds.js"></script>
   <script src="tabs/download/download.js"></script>
   <script src="tabs/assets/assets.js"></script>
+  <script src="tabs/watch/organize.js"></script>
   <script src="tabs/watch/watch.js"></script>
   <script src="tabs/curves/native.js"></script>
   <script src="tabs/curves/curves.js"></script>
@@ -89,6 +92,7 @@
   <script src="tabs/tools/captions.js"></script>
   <script src="tabs/tools/tools.js"></script>
   <script src="tabs/autocut/autocut.js"></script>
+  <script src="tabs/time/time.js"></script>
   <script src="tabs/edit/edit.js"></script>
   <script>VE.start();</script>
   <script src="core/discord.js"></script>

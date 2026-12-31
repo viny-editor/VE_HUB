@@ -78,7 +78,7 @@ footer { color: var(--muted); font-size: 13px; padding-top: 24px; }
 <div class="corpo">
 <nav aria-label="Functions">
   <a href="#instalar">Install</a><a href="#binds">Binds</a><a href="#download">Download</a><a href="#assets">Assets</a><a href="#watch">Watch</a><a href="#curvas">Curves</a>
-  <a href="#parent">Parent</a><a href="#track">Track</a><a href="#tools">Tools</a><a href="#autocut">AutoCut</a><a href="#barra">Icon bar</a><a href="#extras">Extras</a><a href="#precisa">Requirements</a>
+  <a href="#tools">Tools</a><a href="#parent">Parent</a><a href="#track">Track</a><a href="#autocut">AutoCut</a><a href="#tempo">Time</a><a href="#barra">Icon bar</a><a href="#extras">Extras</a><a href="#precisa">Requirements</a>
 </nav>
 <main>
 
@@ -129,11 +129,14 @@ footer { color: var(--muted); font-size: 13px; padding-top: 24px; }
 <section id="watch">
   <div class="texto">
     <h2>Watch</h2>
-    <p class="resumo">Watches a folder on your computer and imports whatever arrives in it.</p>
+    <p class="resumo">Tidies up the project and imports whatever arrives in a folder on your computer.</p>
+    <h3>Organize the project</h3>
+    <ol><li>Click <b>Organizar projeto</b> (organize project). What is loose goes to the standard bins: Nest, Sequences, Sfx, Music, Renders, Assets and Others.</li><li>Changed your mind? <b>Desfazer</b> (undo) puts everything back.</li><li>Tick <b>Organizar sozinho o que chegar</b> (organize new items by itself) and each new nest, sequence, sound or render goes to its bin a few seconds later.</li></ol>
+    <h3>Watch a folder</h3>
     <ol><li>Click <b>Escolher pasta</b> (choose folder) to connect a folder to this project.</li><li>Tick the subfolders you want to watch.</li><li>With <b>Auto sync</b> on, each new file goes into a bin with the same name as its subfolder.</li></ol>
-    <p class="nota"><b>Importar existentes</b> (import existing) brings in what was already there.</p>
+    <p class="nota"><b>Importar existentes</b> (import existing) brings in what was already there. Organizing uses the bins you already have and creates the missing ones. Raw footage, voice recordings and anything you filed in another bin stay where they are.</p>
   </div>
-  <div class="imagens"><figure><img class="painel" src="img/watch.png" alt="Watch tab with subfolders ticked" width="380" height="560" loading="lazy"></figure></div>
+  <div class="imagens"><figure><img class="painel" src="img/watch.png" alt="Watch tab with the organize buttons and the watched subfolders" width="380" height="640" loading="lazy"></figure></div>
 </section>
 
 
@@ -141,25 +144,39 @@ footer { color: var(--muted); font-size: 13px; padding-top: 24px; }
   <div class="texto">
     <h2>Curves</h2>
     <p class="resumo">Changes how the animation speeds up and slows down between keyframes. The tab is called <b>Curvas</b>.</p>
-    <ol><li>Select a clip with two or more keyframes.</li><li>Draw the curve, in Value or Speed, or pick a preset: Suave (smooth), Ease in, Quicar (bounce), Elástico (elastic) and others.</li><li>Click <b>Aplicar curva</b> (apply curve). <b>Tirar curva</b> (remove curve) leaves only your keyframes, with linear motion.</li><li>On Mac, <b>Gráfico no Effect Controls</b> opens the graph on top of the Premiere panel, so you can drag the handles there. In Premiere 27.0 it follows the selection, zoom and scroll of Effect Controls, also opens with the button next to the funnel, and F9 or the right-click menu ease the selected keyframes.</li></ol>
+    <ol><li>Select a clip with two or more keyframes.</li><li>Draw the curve, in Value or Speed, or pick a preset: Suave (smooth), Ease in, Quicar (bounce), Elástico (elastic) and others.</li><li>Click <b>Aplicar curva</b> (apply curve). <b>Tirar curva</b> (remove curve) leaves only your keyframes, with linear motion.</li><li>On Mac, <b>Gráfico no Effect Controls</b> opens the graph on top of the Premiere panel, so you can drag the handles there. In Premiere 27.0 it follows the selection, zoom and scroll of Effect Controls, also opens with the button next to the funnel, and F9 or the right-click menu ease the selected keyframes.</li><li>On Mac, select keyframes of any property in Effect Controls (blur, opacity and so on), even several properties at once: the graph opens on them and one click eases them all. It also has Bounce and Elastic.</li></ol>
     <p class="nota">On Apple Silicon Macs and on Windows, in Premiere 27, the curve becomes the keyframes' native ease, and ⌘Z or Ctrl+Z undoes it. Otherwise the Hub writes the animation frame by frame.</p>
   </div>
-  <div class="imagens"><figure><img class="painel" src="img/curvas.png" alt="Curves tab with the curve editor" width="380" height="921" loading="lazy"><figcaption>Editor in the panel</figcaption></figure><figure><img class="painel" src="img/grafico.png" alt="Value and speed graph with handles" width="404" height="437" loading="lazy"><figcaption>The graph that opens over Effect Controls</figcaption></figure></div>
+  <div class="imagens"><figure><img class="painel" src="img/curvas.png" alt="Curves tab with the curve editor" width="380" height="980" loading="lazy"><figcaption>Editor in the panel</figcaption></figure><figure><img class="painel" src="img/grafico.png" alt="Value and speed graph with handles" width="404" height="437" loading="lazy"><figcaption>The graph that opens over Effect Controls</figcaption></figure></div>
+</section>
+
+
+<section id="tools" class="larga">
+  <h2>Tools</h2>
+  <p class="resumo">Eight tools for animation, text and marking. Parent and Track have their own sections below.</p>
+  <div class="grade">
+    <article><img class="recorte" src="img/batidas.png" alt="Tools, Beats" width="380" height="211" loading="lazy"><h3>Batidas (beats)</h3><p>Listens to the selected music and marks the rhythm on the clip itself: every beat, every 2 or every 4. Needs ffmpeg.</p></article>
+    <article><img class="recorte" src="img/bounce.png" alt="Tools, Bounce" width="380" height="271" loading="lazy"><h3>Bounce</h3><p>A bouncy entrance or exit for the selected clip: Pop, Quicar (bounce), Cair (drop), Subir (rise) or De lado (from the side).</p></article>
+    <article><img class="recorte" src="img/texto.png" alt="Tools, Animated text" width="380" height="654" loading="lazy"><h3>Texto animado (animated text)</h3><p>Type, choose the style, font and colour, and create it at the playhead. Everything can be changed later in Properties.</p></article>
+    <article><img class="recorte" src="img/contador.png" alt="Tools, Counter" width="380" height="654" loading="lazy"><h3>Contador (counter)</h3><p>Numbers counting up or down, with prefix, suffix and decimal places.</p></article>
+    <article><img class="recorte" src="img/legendas.png" alt="Tools, Captions" width="380" height="288" loading="lazy"><h3>Legendas (captions)</h3><p>Transcribes the voice in the clip on your own computer and creates the caption track. On Mac it needs Apple Silicon, ffmpeg and mlx-whisper.</p></article>
+    <article><img class="recorte" src="img/escala.png" alt="Tools, Scale ruler" width="380" height="275" loading="lazy"><h3>Escala (scale ruler)</h3><p>A dotted line with end caps and the measurement written on it, to give a sense of size.</p></article>
+  </div>
 </section>
 
 
 <section id="parent">
   <div class="texto">
-    <h2>Parent</h2>
+    <h2>Tools › Parent</h2>
     <p class="resumo">Attaches one clip to another: the child follows the position, scale and rotation of the parent.</p>
     <ol><li>Select on the timeline the clip that will follow (it can be more than one).</li><li>In the list, click the clip it should follow.</li><li>Animate the parent as usual. With the Hub open, the child updates by itself.</li></ol>
     <p class="nota">The child gets a second, calculated Motion effect, and its first Motion stays free for you. ⌘Z right after linking undoes it.</p>
   </div>
-  <div class="imagens"><figure><img class="painel" src="img/parent.png" alt="Parent tab with two active links" width="380" height="560" loading="lazy"></figure></div>
+  <div class="imagens"><figure><img class="painel" src="img/parent.png" alt="Tools, Parent, with two active links" width="380" height="600" loading="lazy"></figure></div>
 </section>
 
 <section id="track" class="larga">
-  <h2>Track</h2>
+  <h2>Tools › Track</h2>
   <p class="resumo">Follows a point or an area of the video so another clip can stick to it, or to stabilise the picture.</p>
   <ol>
     <li>Stop the playhead on the video and click <b>Marcar no Program Monitor</b> (mark on the Program Monitor) or <b>Pegar quadro do playhead</b> (grab the frame at the playhead).</li>
@@ -169,22 +186,8 @@ footer { color: var(--muted); font-size: 13px; padding-top: 24px; }
   </ol>
   <p class="nota">Apple Silicon Macs only, with ffmpeg.</p>
   <figure class="cheia"><img class="" src="img/monitor.png" alt="Area marked over a balloon on the Program Monitor, with the tracking bar" width="679" height="382" loading="lazy"><figcaption>Marking directly on the Program Monitor (illustrative scene)</figcaption></figure>
-  <figure class="cheia"><img class="painel" src="img/track.png" alt="Track tab with the marked area and the options for using the tracking" width="380" height="947" loading="lazy"><figcaption>The same mark made in the panel</figcaption></figure>
+  <figure class="cheia"><img class="painel" src="img/track.png" alt="Tools, Track, with the marked area and the options for using the tracking" width="380" height="1040" loading="lazy"><figcaption>The same mark made in the panel</figcaption></figure>
 </section>
-
-<section id="tools" class="larga">
-  <h2>Tools</h2>
-  <p class="resumo">Six tools for animation, text and marking.</p>
-  <div class="grade">
-    <article><img class="recorte" src="img/batidas.png" alt="Tools, Beats" width="380" height="187.5" loading="lazy"><h3>Batidas (beats)</h3><p>Listens to the selected music and marks the rhythm on the clip itself: every beat, every 2 or every 4. Needs ffmpeg.</p></article>
-    <article><img class="recorte" src="img/bounce.png" alt="Tools, Bounce" width="380" height="247.5" loading="lazy"><h3>Bounce</h3><p>A bouncy entrance or exit for the selected clip: Pop, Quicar (bounce), Cair (drop), Subir (rise) or De lado (from the side).</p></article>
-    <article><img class="recorte" src="img/texto.png" alt="Tools, Animated text" width="380" height="609" loading="lazy"><h3>Texto animado (animated text)</h3><p>Type, choose the style, font and colour, and create it at the playhead. Everything can be changed later in Properties.</p></article>
-    <article><img class="recorte" src="img/contador.png" alt="Tools, Counter" width="380" height="589" loading="lazy"><h3>Contador (counter)</h3><p>Numbers counting up or down, with prefix, suffix and decimal places.</p></article>
-    <article><img class="recorte" src="img/legendas.png" alt="Tools, Captions" width="380" height="264.5" loading="lazy"><h3>Legendas (captions)</h3><p>Transcribes the voice in the clip on your own computer and creates the caption track. On Mac it needs Apple Silicon, ffmpeg and mlx-whisper.</p></article>
-    <article><img class="recorte" src="img/escala.png" alt="Tools, Scale ruler" width="380" height="251.5" loading="lazy"><h3>Escala (scale ruler)</h3><p>A dotted line with end caps and the measurement written on it, to give a sense of size.</p></article>
-  </div>
-</section>
-
 
 <section id="autocut">
   <div class="texto">
@@ -193,7 +196,18 @@ footer { color: var(--muted); font-size: 13px; padding-top: 24px; }
     <ol><li>Select the voice clip and click <b>Analisar</b> (analyse).</li><li>On the waveform, red is what will be removed. Click a silence to keep it.</li><li>Choose <b>Cortar e juntar</b> (cut and close gaps) or <b>Deixar buraco</b> (leave gaps) and click <b>Cortar</b> (cut).</li></ol>
     <p class="nota">There are ready-made rhythms (Calmo, Natural, Rápido, Shorts: calm, natural, fast and Shorts), and you can cut into a new sequence, leaving the original untouched. Needs ffmpeg.</p>
   </div>
-  <div class="imagens"><figure><img class="painel" src="img/autocut.png" alt="AutoCut tab with the waveform and the marked cuts" width="380" height="847" loading="lazy"></figure></div>
+  <div class="imagens"><figure><img class="painel" src="img/autocut.png" alt="AutoCut tab with the waveform and the marked cuts" width="380" height="860" loading="lazy"></figure></div>
+</section>
+
+
+<section id="tempo">
+  <div class="texto">
+    <h2>Time</h2>
+    <p class="resumo">Counts how long you spend on each project. The tab is called <b>Tempo</b>.</p>
+    <ol><li>Choose <b>Eu dou o play</b> (I press Play) or <b>Automático</b> (automatic), which counts whenever you use Premiere.</li><li>Choose after how long without use it pauses: 2, 5, 10 or 15 minutes. Idle minutes are not counted.</li><li>In the list, click a project to see each day.</li></ol>
+    <p class="nota">It keeps counting with the Hub closed. Using means touching Premiere or letting the timeline play.</p>
+  </div>
+  <div class="imagens"><figure><img class="painel" src="img/tempo.png" alt="Time tab counting the hours of a project" width="380" height="600" loading="lazy"></figure></div>
 </section>
 
 <section id="barra" class="larga">
@@ -208,14 +222,14 @@ footer { color: var(--muted); font-size: 13px; padding-top: 24px; }
   <ul>
     <li><b>Detached window</b> (Mac): the button at the top opens the Hub as its own app, outside Premiere.</li>
     <li><b>Discord status</b>: shows that you're editing. Off by default.</li>
-    <li><b>Small panel</b>: with little height, the header becomes a single line and, if there is width, screens use two columns.</li>
+    <li><b>Any panel size</b>: the screens rearrange themselves, from 260 px wide. With little height, the header becomes a single line and, if there is width, screens use two columns.</li>
     <li><b>Warnings</b>: the Hub tells you when Premiere stops responding and when a new version is out.</li>
   </ul>
 </section>
 
 <section id="precisa" class="larga">
   <h2>Requirements</h2>
-  <p>The Hub was built and tested on macOS. Windows is experimental: Curves and the language switch were tested on a PC, the rest not yet. See the <a href="https://github.com/viny-editor/VE_HUB#windows-experimental">Windows setup</a>. The commands below are for Mac.</p>
+  <p>The Hub was built and tested on macOS. It has not been tested on Premiere (Beta). Windows is experimental: Curves and the language switch were tested on a PC, the rest not yet, and the graph changes of version 1.29 are Mac only. See the <a href="https://github.com/viny-editor/VE_HUB#windows-experimental">Windows setup</a>. The commands below are for Mac.</p>
   <div class="tabela"><table>
     <tr><th>Function</th><th>Needs</th></tr>
     <tr><td>Native ease and graph</td><td>A Mac with Apple Silicon, or Windows (64-bit). Only tested on Premiere Pro 27.0.1; a Premiere update can break them.</td></tr>

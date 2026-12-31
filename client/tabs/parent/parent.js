@@ -1,4 +1,4 @@
-/* Aba PARENT: um clipe (filho) segue Position, Scale e Rotation de outro (pai).
+/* PARENT (na aba TOOLS): um clipe (filho) segue Position, Scale e Rotation de outro (pai).
  * O filho ganha um segundo efeito Motion calculado (host.jsx, vp_*). Aqui ficam quem segue quem
  * (parent.json) e a conferência: enquanto o Hub está aberto, o que mudar no pai ou no filho
  * recalcula sozinho.
@@ -41,7 +41,7 @@
     if (now !== saved) { VE.saveJSON(FILE, store); saved = now; }
   }
   function status(text, kind) { if (ui) ui.status(text, kind); }
-  function visible() { return ui && !ui.page.hidden && !document.hidden; }
+  function visible() { return ui && !!ui.page.offsetParent && !document.hidden; }     // offsetParent: a aba TOOLS está aberta no Parent
   function clock(s) { var m = Math.floor(s / 60); return m + ':' + VE.pad(Math.floor(s % 60)); }
 
   // pais primeiro: um filho que também é pai precisa estar calculado antes dos filhos dele
@@ -56,10 +56,14 @@
   function newKey() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
   // conferir tudo custa: só quando houve uma edição, ou de tempos em tempos (mudanças por script)
-  var stamp = '', checked = 0;
+  var stamp = '', checked = 0, slow = false;
   async function sync(force) {
     if (!store.links.length) { states = {}; return; }
     var mark = await VE.call('vp_stamp');
+    // sequência sem vínculo nenhum: nada a conferir, e a próxima volta pode demorar mais
+    var at = mark.ok ? String(mark.stamp).split(':')[0] : '';
+    slow = mark.ok && !store.links.some(function (r) { return r.seq === at; });
+    if (slow) { states = {}; stamp = ''; if (at) seqId = at; return; }
     if (!force && mark.ok && mark.stamp === stamp && Date.now() - checked < 10000) return;
     stamp = mark.ok ? mark.stamp : '';
     checked = Date.now();
@@ -198,7 +202,7 @@
       try { await refresh(); } catch (e) { console.warn('parent:', e); }
     }
     // numa sequência pesada, espaça as conferências para não travar o Premiere
-    setTimeout(tick, Math.min(8000, Math.max(1000, (Date.now() - began) * 8)));
+    setTimeout(tick, Math.min(8000, Math.max(slow && !visible() ? 5000 : 1000, (Date.now() - began) * 8)));
   }
   setTimeout(tick, 1500);
 
@@ -220,5 +224,5 @@
     });
   }
 
-  VE.tab({ id: 'parent', label: 'PARENT', html: HTML, init: init, show: function () { last = ''; refresh(); } });
+  VE.tool({ id: 'parent', label: 'Parent', title: 'Parent — Um clipe segue a posição, a escala e a rotação de outro', html: HTML, init: init, show: function () { last = ''; refresh(); } });
 })();

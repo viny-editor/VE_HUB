@@ -13,6 +13,7 @@
 #include "lang.h"
 #include "overlay.h"
 #include "premiere.h"
+#include "shapes.h"
 #include "writer.h"
 
 @interface VEButtonView : NSView {
@@ -49,6 +50,11 @@ NSRect area;                        // área de keyframes na última leitura
 std::string activeKey, note, lastError, readError;
 int activeIndex = 0;
 CFAbsoluteTime noteUntil = 0;
+std::vector<std::string> followed;  // seleção do Effect Controls que o gráfico já acompanhou
+bool tabClicked = false;
+long told = 0;                      // de quantas propriedades o último aviso falou
+// curvas prontas que passam do começo ou do fim (as mesmas do gráfico e do botão direito)
+const double kBeyond[3][4] = {{0.34, 1.56, 0.64, 1}, {0.36, 0, 0.66, -0.56}, {0.68, -0.6, 0.32, 1.6}};
 double readMs = 0;
 Shown shown;
 
@@ -156,11 +162,24 @@ std::string idOf(const pr::Param& p) {
     return s;
 }
 
+// quantos iguais vêm antes (dois Gaussian Blur no mesmo clip)
+int turnOf(const pr::Scene& s, size_t i) {
+    int turn = 0;
+    for (size_t j = 0; j < i; j++) turn += s.params[j].effect == s.params[i].effect && s.params[j].name == s.params[i].name;
+    return turn;
+}
+std::string keyOf(const pr::Scene& s, size_t i) {
+    const int turn = turnOf(s, i);
+    return s.params[i].effect + "/" + s.params[i].name + (turn ? "#" + std::to_string(turn) : "");
+}
+
 int activeOf(const pr::Scene& s) {
     for (size_t i = 0; i < s.params.size(); i++)
-        if (s.params[i].effect + "/" + s.params[i].name == activeKey) return static_cast<int>(i);
+        if (keyOf(s, i) == activeKey) return static_cast<int>(i);
     return std::max(0, std::min(activeIndex, static_cast<int>(s.params.size()) - 1));
 }
+
+std::vector<std::pair<int, int>> sectionsOf(const pr::Param& p);
 
 // o mesmo texto que o painel mandava no ovShow
 std::string model(const pr::Scene& s) {
@@ -178,7 +197,8 @@ std::string model(const pr::Scene& s) {
     for (size_t i = 0; i < s.params.size(); i++) {
         bool twice = false;
         for (size_t j = 0; j < s.params.size(); j++) twice = twice || (i != j && s.params[i].name == s.params[j].name);
-        std::string name = twice ? s.params[i].effect + " › " + s.params[i].name : s.params[i].name;
+        const int turn = turnOf(s, i);
+        std::string name = !twice ? s.params[i].name : s.params[i].effect + (turn ? " " + std::to_string(turn + 1) : "") + " › " + s.params[i].name;
         std::replace(name.begin(), name.end(), '\t', ' ');
         std::replace(name.begin(), name.end(), '\n', ' ');
         out << (i ? "\t" : "") << name;
@@ -188,6 +208,7 @@ std::string model(const pr::Scene& s) {
     out << "\na " << active << "\ni " << shown.id << '\n';
     out << "f " << s.fps << ' ' << p.offset / pr::kTPS << "\nu " << (s.cursor - p.offset) / pr::kTPS << '\n';
     out << "b " << (p.point ? 1 : 0) << '\n';
+    if (sectionsOf(p).size() + 1 < p.keys.size()) out << "z 1\n";
     if (!u.unit.empty()) out << "d " << u.unit << '\n';
     if (!note.empty() && CFAbsoluteTimeGetCurrent() < noteUntil) out << "q " << note << '\n';
     for (size_t i = 0; i < p.keys.size(); i++) {
@@ -230,6 +251,279 @@ void report(const std::string& error) {
     if (!error.empty()) say(tr("O Premiere recusou a gravação: ", "Premiere refused the change: ") + error);
 }
 
+std::vector<int> selectedOf(const pr::Param& p) {
+    std::vector<int> out;
+    for (size_t i = 0; i < p.keys.size(); i++)
+        if (std::find(p.selected.begin(), p.selected.end(), p.keys[i].t) != p.selected.end()) out.push_back(static_cast<int>(i));
+    return out;
+}
+
+// ---------- um lado de um keyframe (velocidades na unidade do gráfico) ----------
+struct Sides { bool in = false, out = false; double iv = 0, ii = 0, ov = 0, oi = 0; };
+struct Side { double inf, vel; };
+
+double slopeOf(const Units& u, int s) { return (u.v[s + 1] - u.v[s]) / (u.t[s + 1] - u.t[s]); }
+bool hasSide(const pr::Param& p, int k, bool out) {
+    if (out ? k >= static_cast<int>(p.keys.size()) - 1 : k <= 0) return false;
+    return p.keys[k].mode != 4 && (out || p.keys[k - 1].mode != 4);
+}
+Side sideNow(const pr::Param& p, const Units& u, int k, bool out) {
+    const pr::Key& key = p.keys[k];
+    if (key.mode != 5) return {1.0 / 6, slopeOf(u, out ? k : k - 1)};
+    return out ? Side{key.oi, key.ov * u.sOut[k]} : Side{key.ii, key.iv * u.sIn[k]};
+}
+
+// as mudanças no formato do writer
+// `straight`: lados da Posição em que o caminho fica reto ("in", "out" ou "both")
+std::string planOf(const pr::Param& p, const Units& u, std::map<int, Sides>& changes, const std::map<int, std::string>& straight = {}) {
+    const int n = static_cast<int>(p.keys.size());
+    std::ostringstream plan;
+    plan.precision(12);
+    for (auto& pair : changes) {
+        const int k = pair.first;
+        Sides& x = pair.second;
+        // Ao virar bezier, o Premiere deixaria o lado não pedido em "auto" e o movimento dele
+        // mudaria: esse lado é gravado como estava (reta, influência 1/6).
+        const int mode = p.keys[k].mode;
+        if (mode != 5) {
+            if (!x.in && k > 0) {
+                x.in = true;
+                x.iv = slopeOf(u, k - 1);
+                x.ii = mode == 4 ? 0.001 : 1.0 / 6;
+            }
+            if (!x.out && k < n - 1) {
+                x.out = true;
+                x.ov = slopeOf(u, k);
+                x.oi = 1.0 / 6;
+            }
+        }
+        plan << "U " << p.keys[k].t << " - - ";
+        if (x.in) plan << x.ii << ' ' << x.iv / u.sIn[k]; else plan << "- -";
+        plan << ' ';
+        if (x.out) plan << x.oi << ' ' << x.ov / u.sOut[k]; else plan << "- -";
+        if (straight.count(k)) plan << ' ' << straight.at(k);
+        plan << '\n';
+    }
+    return plan.str();
+}
+
+// ---------- curvas com keyframes no meio (Quicar, Elástico e, na Posição, as que passam do ponto) ----------
+// as que o próprio VE_HUB cria: os keyframes do meio delas são reconhecidos pelo tempo e pelo valor
+std::vector<shapes::Curve> readyCurves(bool point) {
+    std::vector<shapes::Curve> list{shapes::bounce(), shapes::elastic()};
+    if (!point) return list;
+    for (const auto& c : kBeyond) list.push_back(shapes::single(c));
+    for (NSDictionary* saved in savedCurves()) {
+        double c[4];
+        if (bezierOf(saved, c) && shapes::beyond(c)) list.push_back(shapes::single(c));
+    }
+    for (shapes::Curve& c : list) c = shapes::turns(c);
+    return list;
+}
+int64_t tickAt(const pr::Param& p, int a, int b, double x) { return p.keys[a].t + llround(x * (p.keys[b].t - p.keys[a].t)); }
+
+// trechos do usuário: pares (a, b) sem os keyframes que uma curva pronta criou no meio
+std::vector<std::pair<int, int>> sectionsOf(const pr::Param& p) {
+    const int n = static_cast<int>(p.keys.size());
+    const std::vector<shapes::Curve> ready = n > 2 ? readyCurves(p.point) : std::vector<shapes::Curve>();
+    std::vector<std::pair<int, int>> out;
+    for (int a = 0; a < n - 1;) {
+        int b = a + 1;
+        for (const shapes::Curve& c : ready) {
+            const int end = a + static_cast<int>(c.size()) - 1;
+            if (end <= b || end >= n) continue;
+            const pr::Key &from = p.keys[a], &to = p.keys[end];
+            const double dx = to.x - from.x, dy = to.y - from.y, slack = 0.002 * std::hypot(dx, dy) + 1e-6;
+            bool same = true;
+            for (int i = 1; same && a + i < end; i++) {
+                const pr::Key& k = p.keys[a + i];
+                same = std::llabs(k.t - tickAt(p, a, end, c[i].x)) < pr::kTPS * 1e-5 &&
+                       std::hypot(k.x - from.x - dx * c[i].y, p.point ? k.y - from.y - dy * c[i].y : 0) <= slack;
+            }
+            if (same) b = end;
+        }
+        out.push_back({a, b});
+        a = b;
+    }
+    return out;
+}
+// os trechos de que ele escolheu as duas pontas (ou algum keyframe do meio); sem nenhum, o de cada keyframe
+std::vector<std::pair<int, int>> chosenSections(const pr::Param& p, const std::vector<int>& keys) {
+    const std::vector<std::pair<int, int>> all = sectionsOf(p);
+    auto has = [&](int k) { return std::find(keys.begin(), keys.end(), k) != keys.end(); };
+    std::vector<std::pair<int, int>> out;
+    for (const auto& s : all) {
+        bool in = has(s.first) && has(s.second);
+        for (int k = s.first + 1; k < s.second; k++) in = in || has(k);
+        if (in) out.push_back(s);
+    }
+    if (!out.empty()) return out;
+    for (const auto& s : all)
+        if (has(s.first) || (s == all.back() && has(s.second))) out.push_back(s);
+    return out;
+}
+constexpr double kShortest = 0.08;              // num trecho de até 2 quadros não cabe keyframe no meio
+
+std::string shapePlan(const pr::Param& p, const std::vector<int>& keys, const shapes::Curve& shape, int width, int height) {
+    const Units u = unitsOf(p, width, height);
+    const shapes::Curve c = p.point ? shapes::turns(shape) : shape;
+    std::map<int, Sides> ends;
+    std::map<int, std::string> straight;
+    std::ostringstream plan;
+    plan.precision(17);
+    for (const auto& section : chosenSections(p, keys)) {
+        const int a = section.first, b = section.second;
+        const pr::Key &from = p.keys[a], &to = p.keys[b];
+        const int64_t length = to.t - from.t;
+        const bool middle = c.size() > 2;
+        if (middle && length < kShortest * pr::kTPS) continue;
+        const double dx = to.x - from.x, dy = to.y - from.y;
+        // com keyframes no meio (novos ou que vão sair) o caminho da Posição é reto
+        const bool flat = p.point && (middle || b > a + 1);
+        const double whole = !p.point ? dx : std::hypot(dx, dy) * (flat ? 1 : from.ratio);
+        std::set<int64_t> stay;
+        for (size_t i = 0; i + 1 < c.size(); i++) {
+            const shapes::Point &A = c[i], &B = c[i + 1];
+            const double h = B.x - A.x, seconds = (tickAt(p, a, b, B.x) - tickAt(p, a, b, A.x)) / pr::kTPS;
+            const double way = p.point && B.y < A.y ? -whole : whole;       // na Posição a velocidade é a do caminho
+            const double oi = std::min(1.0, std::max(0.001, (A.ox - A.x) / h)), ii = std::min(1.0, std::max(0.001, (B.x - B.ix) / h));
+            const double ov = (A.oy - A.y) * way / (oi * seconds), iv = (B.y - B.iy) * way / (ii * seconds);
+            if (i == 0) { Sides& s = ends[a]; s.out = true; s.oi = oi; s.ov = ov * u.sOut[a]; }
+            else plan << ' ' << oi << ' ' << ov << '\n';                    // termina a linha do keyframe do meio
+            if (i + 2 == c.size()) { Sides& s = ends[b]; s.in = true; s.ii = ii; s.iv = iv * u.sIn[b]; continue; }
+            const int64_t t = tickAt(p, a, b, B.x);
+            bool there = false;
+            for (int k = a + 1; k < b; k++) there = there || p.keys[k].t == t;
+            stay.insert(t);
+            plan << (there ? "U " : "A ") << t;
+            if (!there) plan << ' ' << from.t;
+            plan << ' ' << from.x + dx * B.y << ' ';
+            if (p.point) plan << from.y + dy * B.y; else plan << '-';
+            plan << ' ' << ii << ' ' << iv;
+        }
+        for (int k = a + 1; k < b; k++)
+            if (!stay.count(p.keys[k].t)) plan << "R " << p.keys[k].t << '\n';
+        if (flat) {
+            straight[a] = straight.count(a) ? "both" : "out";
+            straight[b] = "in";
+        }
+    }
+    return plan.str() + planOf(p, u, ends, straight);
+}
+
+// ---------- as outras propriedades escolhidas acompanham a do gráfico ----------
+// o keyframe de `q` que corresponde ao `k` de `p`: com a mesma quantidade, o da mesma vez; senão o do
+// trecho que mais coincide no tempo com o da alça e, no empate, o mais perto. -1 quando nenhum tem esse lado.
+int partner(const pr::Param& p, const pr::Param& q, int k, bool out, bool anySide = false) {
+    const std::vector<int> a = selectedOf(p), b = selectedOf(q);
+    const auto at = std::find(a.begin(), a.end(), k);
+    auto fits = [&](int j) { return anySide || hasSide(q, j, out); };
+    if (at != a.end() && a.size() == b.size() && fits(b[at - a.begin()])) return b[at - a.begin()];
+    if (at == a.end() && p.keys.size() == q.keys.size() && fits(k)) return k;
+    auto when = [](const pr::Param& x, int j) { return x.keys[j].t + x.offset; };
+    auto shared = [&](int j) -> int64_t {
+        if (anySide || !hasSide(p, k, out)) return 0;
+        const int a = out ? k : k - 1, b = out ? j : j - 1;
+        return std::max<int64_t>(0, std::min(when(p, a + 1), when(q, b + 1)) - std::max(when(p, a), when(q, b)));
+    };
+    auto nearest = [&](const std::vector<int>& from) {
+        int best = -1;
+        int64_t common = 0, gap = 0;
+        for (int j : from) {
+            if (!fits(j)) continue;
+            const int64_t c = shared(j), d = std::llabs(when(q, j) - when(p, k));
+            if (best < 0 || c > common || (c == common && d < gap)) { best = j; common = c; gap = d; }
+        }
+        return best;
+    };
+    const int chosen = at != a.end() ? nearest(b) : -1;
+    if (chosen >= 0) return chosen;
+    std::vector<int> all;
+    for (int j = 0; j < static_cast<int>(q.keys.size()); j++) all.push_back(j);
+    return nearest(all);
+}
+
+// alça puxada ou número digitado: influência e velocidade (em proporção à média do trecho); NAN mantém
+struct Pull { bool out, linked; double inf, ratio; };
+std::string pullPlan(const pr::Param& q, const std::vector<int>& keys, const Pull& pull, int width, int height) {
+    const Units u = unitsOf(q, width, height);
+    std::map<int, Sides> changes;
+    for (int k : keys) {
+        if (!hasSide(q, k, pull.out)) continue;
+        double vel = 0;
+        auto put = [&](bool out, bool first) {
+            const int s = out ? k : k - 1;
+            const Side now = sideNow(q, u, k, out);
+            const double inf = first && !std::isnan(pull.inf) ? pull.inf : now.inf;
+            if (first) vel = std::isnan(pull.ratio) ? now.vel : pull.ratio * slopeOf(u, s);
+            double v = vel;                     // na Posição o progresso não volta nem passa
+            if (q.point) v = std::min(std::max(0.0, v), std::fabs(slopeOf(u, s)) / inf);
+            Sides& x = changes[k];
+            if (out) { x.out = true; x.ov = v; x.oi = inf; } else { x.in = true; x.iv = v; x.ii = inf; }
+        };
+        put(pull.out, true);
+        if (pull.linked && hasSide(q, k, !pull.out)) put(!pull.out, false);
+    }
+    return planOf(q, u, changes);
+}
+
+// plano de "easy", "in", "out", "linear", "hold" ou de uma curva (c) nos keyframes dados
+std::string planFor(const pr::Param& p, const std::vector<int>& keys, const std::string& mode, const double* c, int width, int height) {
+    const int n = static_cast<int>(p.keys.size());
+    std::ostringstream plan;
+    plan.precision(12);
+    if (mode == "linear" || mode == "hold") {
+        for (int k : keys)
+            if (mode == "linear") plan << "L " << p.keys[k].t << '\n';
+            else if (k < n - 1) plan << "H " << p.keys[k].t << '\n';
+        return plan.str();
+    }
+    if (mode == "bounce") return shapePlan(p, keys, shapes::bounce(), width, height);
+    if (mode == "elastic") return shapePlan(p, keys, shapes::elastic(), width, height);
+    const Units u = unitsOf(p, width, height);
+    std::map<int, Sides> changes;
+    constexpr double third = 1.0 / 3;
+    if (mode == "curve") {
+        // por cima de um Quicar, a curva fica no lugar dele; na Posição, passar do ponto pede keyframes no meio
+        bool middle = p.point && shapes::beyond(c);
+        for (const auto& s : chosenSections(p, keys)) middle = middle || s.second > s.first + 1;
+        if (middle) {
+            shapes::Curve one = shapes::single(c);
+            if (p.point && !shapes::beyond(c)) {
+                one[0].oy = std::min(1.0, std::max(0.0, one[0].oy));
+                one[1].iy = std::min(1.0, std::max(0.0, one[1].iy));
+            }
+            const std::string plan = shapePlan(p, keys, one, width, height);
+            if (!plan.empty()) return plan;
+        }
+        // trechos com as duas pontas escolhidas; sem nenhum, o que começa em cada keyframe
+        std::set<int> segments;
+        for (int k : keys)
+            if (std::find(keys.begin(), keys.end(), k + 1) != keys.end()) segments.insert(k);
+        if (segments.empty())
+            for (int k : keys) segments.insert(std::min(k, n - 2));
+        for (int s : segments) {
+            const double dt = u.t[s + 1] - u.t[s], dv = u.v[s + 1] - u.v[s];
+            const double oi = std::min(1.0, std::max(0.001, c[0])), ii = std::min(1.0, std::max(0.001, 1 - c[2]));
+            double y1 = c[1], y2 = c[3];
+            if (p.point) { y1 = std::min(1.0, std::max(0.0, y1)); y2 = std::min(1.0, std::max(0.0, y2)); }
+            Sides& a = changes[s];
+            a.out = true; a.ov = dv * y1 / (oi * dt); a.oi = oi;
+            Sides& b = changes[s + 1];
+            b.in = true; b.iv = dv * (1 - y2) / (ii * dt); b.ii = ii;
+        }
+    } else {
+        for (int k : keys) {
+            const bool out = mode != "in" && k < n - 1;
+            const bool in = mode != "out" && k > 0 && !(!out && p.keys[k].mode == 4);
+            if (!in && !out) continue;
+            Sides& x = changes[k];
+            x.in = in; x.out = out; x.ii = x.oi = third;
+        }
+    }
+    return planOf(p, u, changes);
+}
+
 // arrasto, botões e miniaturas do gráfico: "w k iv ii ov oi …", "L k …", "H k …"
 void writeFromGraph(const std::string& verb, std::istringstream& in) {
     pr::Scene s;
@@ -243,7 +537,26 @@ void writeFromGraph(const std::string& verb, std::istringstream& in) {
     std::ostringstream plan;
     plan.precision(12);
     std::string word;
+    std::vector<std::pair<const pr::Param*, std::string>> others;
     while (in >> word) {
+        if (word == "&") {                      // as outras propriedades escolhidas, no mesmo desfazer
+            std::string side, inf, ratio;
+            int linked = 0;
+            if (!(in >> side >> linked >> inf >> ratio)) return;
+            const Pull pull{side == "o", linked != 0, inf == "-" ? NAN : atof(inf.c_str()), ratio == "-" ? NAN : atof(ratio.c_str())};
+            std::vector<int> pulled;
+            for (int k; in >> k;)
+                if (k >= 0 && k < static_cast<int>(p->keys.size())) pulled.push_back(k);
+            for (const pr::Param& q : s.params) {
+                if (&q == p || selectedOf(q).empty()) continue;
+                std::set<int> pairs;
+                for (int k : pulled) pairs.insert(partner(*p, q, k, pull.out));
+                pairs.erase(-1);
+                const std::string more = pullPlan(q, std::vector<int>(pairs.begin(), pairs.end()), pull, s.width, s.height);
+                if (!more.empty()) others.push_back({&q, more});
+            }
+            break;
+        }
         const size_t k = static_cast<size_t>(atoi(word.c_str()));
         if (k >= shown.ticks.size()) return;
         if (verb != "w") {
@@ -258,82 +571,9 @@ void writeFromGraph(const std::string& verb, std::istringstream& in) {
         if (ov == "-") plan << '-'; else plan << atof(ov.c_str()) / shown.sOut[k];
         plan << '\n';
     }
-    if (!plan.str().empty()) report(apply({{p, plan.str()}}));
-}
-
-std::vector<int> selectedOf(const pr::Param& p) {
-    std::vector<int> out;
-    for (size_t i = 0; i < p.keys.size(); i++)
-        if (std::find(p.selected.begin(), p.selected.end(), p.keys[i].t) != p.selected.end()) out.push_back(static_cast<int>(i));
-    return out;
-}
-
-// plano de "easy", "in", "out", "linear", "hold" ou de uma curva (c) nos keyframes dados
-std::string planFor(const pr::Param& p, const std::vector<int>& keys, const std::string& mode, const double* c, int width, int height) {
-    const int n = static_cast<int>(p.keys.size());
-    std::ostringstream plan;
-    plan.precision(12);
-    if (mode == "linear" || mode == "hold") {
-        for (int k : keys)
-            if (mode == "linear") plan << "L " << p.keys[k].t << '\n';
-            else if (k < n - 1) plan << "H " << p.keys[k].t << '\n';
-        return plan.str();
-    }
-    const Units u = unitsOf(p, width, height);
-    struct Sides { bool in = false, out = false; double iv = 0, ii = 0, ov = 0, oi = 0; };
-    std::map<int, Sides> changes;
-    constexpr double third = 1.0 / 3;
-    if (mode == "curve") {
-        // trechos com as duas pontas escolhidas; sem nenhum, o que começa em cada keyframe
-        std::set<int> segments;
-        for (int k : keys)
-            if (std::find(keys.begin(), keys.end(), k + 1) != keys.end()) segments.insert(k);
-        if (segments.empty())
-            for (int k : keys) segments.insert(std::min(k, n - 2));
-        for (int s : segments) {
-            const double dt = u.t[s + 1] - u.t[s], dv = u.v[s + 1] - u.v[s];
-            const double oi = std::min(1.0, std::max(0.001, c[0])), ii = std::min(1.0, std::max(0.001, 1 - c[2]));
-            double y1 = c[1], y2 = c[3];
-            if (p.point) { y1 = std::min(1.0, std::max(0.0, y1)); y2 = std::min(1.0, std::max(0.0, y2)); }
-            Sides& a = changes[s];
-            a.out = true; a.ov = dv * y1 / (oi * dt) / u.sOut[s]; a.oi = oi;
-            Sides& b = changes[s + 1];
-            b.in = true; b.iv = dv * (1 - y2) / (ii * dt) / u.sIn[s + 1]; b.ii = ii;
-        }
-    } else {
-        for (int k : keys) {
-            const bool out = mode != "in" && k < n - 1;
-            const bool in = mode != "out" && k > 0 && !(!out && p.keys[k].mode == 4);
-            if (!in && !out) continue;
-            Sides& x = changes[k];
-            x.in = in; x.out = out; x.ii = x.oi = third;
-        }
-    }
-    for (auto& pair : changes) {
-        const int k = pair.first;
-        Sides& x = pair.second;
-        // Ao virar bezier, o Premiere deixaria o lado não pedido em "auto" e o movimento dele
-        // mudaria: esse lado é gravado como estava (reta, influência 1/6).
-        const int mode_ = p.keys[k].mode;
-        if (mode_ != 5) {
-            if (!x.in && k > 0) {
-                x.in = true;
-                x.iv = (u.v[k] - u.v[k - 1]) / (u.t[k] - u.t[k - 1]) / u.sIn[k];
-                x.ii = mode_ == 4 ? 0.001 : 1.0 / 6;
-            }
-            if (!x.out && k < n - 1) {
-                x.out = true;
-                x.ov = (u.v[k + 1] - u.v[k]) / (u.t[k + 1] - u.t[k]) / u.sOut[k];
-                x.oi = 1.0 / 6;
-            }
-        }
-        plan << "U " << p.keys[k].t << " - - ";
-        if (x.in) plan << x.ii << ' ' << x.iv; else plan << "- -";
-        plan << ' ';
-        if (x.out) plan << x.oi << ' ' << x.ov; else plan << "- -";
-        plan << '\n';
-    }
-    return plan.str();
+    if (plan.str().empty()) return;
+    others.insert(others.begin(), {p, plan.str()});
+    report(apply(others));
 }
 
 // F9 e botão direito: nos keyframes escolhidos no gráfico ou no Effect Controls.
@@ -353,6 +593,18 @@ bool easeSelected(const std::string& mode, const double* c = nullptr) {
             if (k >= 0 && k < static_cast<int>(p->keys.size())) keys.push_back(k);
         if (keys.empty()) return false;
         jobs.push_back({p, planFor(*p, keys, mode, c, s.width, s.height)});
+        const bool same = keys == selectedOf(*p);
+        if (!ovl::also().empty())               // as outras propriedades escolhidas no Effect Controls
+            for (const pr::Param& q : s.params) {
+                std::vector<int> more = selectedOf(q);
+                if (&q == p || more.empty()) continue;
+                if (!same) {                    // escolheu outros keyframes no gráfico: valem os correspondentes
+                    std::set<int> pairs;
+                    for (int k : keys) pairs.insert(partner(*p, q, k, true, true));
+                    more.assign(pairs.begin(), pairs.end());
+                }
+                jobs.push_back({&q, planFor(q, more, mode, c, s.width, s.height)});
+            }
     } else {
         for (const pr::Param& p : s.params) {
             const std::vector<int> keys = selectedOf(p);
@@ -362,8 +614,69 @@ bool easeSelected(const std::string& mode, const double* c = nullptr) {
     if (jobs.empty()) return false;
     jobs.erase(std::remove_if(jobs.begin(), jobs.end(), [](const auto& j) { return j.second.empty(); }), jobs.end());
     if (!jobs.empty()) report(apply(jobs));
+    else if (mode == "bounce" || mode == "elastic") say(tr("Trecho curto demais para essa curva.", "This section is too short for that curve."));
     ovl::forget();
     return true;
+}
+
+// ---------- o gráfico segue a seleção do Effect Controls ----------
+// uma linha por propriedade: qual é e que keyframes estão escolhidos (vazia quando nenhum)
+std::vector<std::string> marksOf(const pr::Scene& s) {
+    std::vector<std::string> marks;
+    for (size_t i = 0; i < s.params.size(); i++) {
+        std::ostringstream m;
+        const std::vector<int> keys = selectedOf(s.params[i]);
+        if (!keys.empty()) m << keyOf(s, i) << ' ' << idOf(s.params[i]);
+        for (int k : keys) m << ' ' << k;
+        marks.push_back(m.str());
+    }
+    return marks;
+}
+// a propriedade a mostrar: a que acabou de ganhar keyframe escolhido; no empate, a que já aparece
+int chosenOf(const std::vector<std::string>& marks, int current) {
+    int fresh = -1, first = -1;
+    for (int i = 0; i < static_cast<int>(marks.size()); i++) {
+        if (marks[i].empty()) continue;
+        if (first < 0) first = i;
+        if (std::find(followed.begin(), followed.end(), marks[i]) != followed.end()) continue;
+        if (i == current) return i;
+        if (fresh < 0) fresh = i;
+    }
+    if (fresh >= 0) return fresh;
+    return first < 0 || (current < static_cast<int>(marks.size()) && !marks[current].empty()) ? current : first;
+}
+
+void draw(const pr::Scene& s) {
+    const std::vector<std::string> marks = marksOf(s);
+    const bool news = marks != followed || tabClicked;
+    if (news && !tabClicked && !s.params.empty()) {
+        activeIndex = chosenOf(marks, activeOf(s));
+        activeKey = keyOf(s, activeIndex);
+        const long many = std::count_if(marks.begin(), marks.end(), [](const std::string& m) { return !m.empty(); });
+        if (many > 1 && many != told) say(tr("Vale para as ", "Applies to the ") + std::to_string(many) + tr(" propriedades selecionadas.", " selected properties."));
+        else if (!many && s.flat) say(tr("Esse keyframe não tem curva para suavizar.", "That keyframe has no curve to ease."));
+        told = many;
+    }
+    ovl::update(model(s));
+    const int active = s.params.empty() ? 0 : activeOf(s);
+    const int64_t offset = s.params.empty() ? 0 : s.params[active].offset;
+    const double t0 = (s.zoomIn - offset) / pr::kTPS;
+    ovl::place(s.owner, s.area, !s.params.empty(), t0, t0 + s.secondsPerPixel * s.area.size.width);
+    if (!news) return;
+    if (s.params.empty()) {
+        followed = marks;
+        tabClicked = false;
+        return;
+    }
+    const std::vector<int> keys = selectedOf(s.params[active]);
+    std::set<int> also;
+    for (int i = 0; i < static_cast<int>(marks.size()); i++)
+        if (i != active && !marks[i].empty()) also.insert(i);
+    // sem nada escolhido no Effect Controls, fica o que ele escolheu no próprio gráfico
+    const std::set<int> pick = keys.empty() ? ovl::picked() : std::set<int>(keys.begin(), keys.end());
+    if (!ovl::follow(shown.id, pick, keys.empty() ? std::set<int>() : also)) return;       // arrastando: tenta na próxima volta
+    followed = marks;
+    tabClicked = false;
 }
 
 // ---------- ações do gráfico ----------
@@ -371,6 +684,8 @@ void tick();
 
 void setGraph(bool on) {
     graphOn = on;
+    followed.clear();                           // ao abrir, já mostra o que está escolhido no Effect Controls
+    told = 0;
     if (!on) ovl::hide();
     buttonView->on = on;
     buttonView.needsDisplay = YES;
@@ -527,8 +842,10 @@ void act(const std::string& action) {
         int i = 0;
         in >> i;
         if (pr::read(s, true).empty() && i >= 0 && i < static_cast<int>(s.params.size())) {
+            if (i == activeOf(s) && !ovl::also().empty()) return ovl::pick(ovl::picked());     // solta as outras
             activeIndex = i;
-            activeKey = s.params[i].effect + "/" + s.params[i].name;
+            activeKey = keyOf(s, i);
+            tabClicked = true;
         }
     } else if (verb == "save") {
         double c[4];
@@ -553,6 +870,12 @@ void act(const std::string& action) {
         toggleShow(which);
     } else if (verb == "w" || verb == "L" || verb == "H") {
         writeFromGraph(verb, in);
+    } else if (verb == "e") {                   // botão ou curva com várias propriedades escolhidas
+        std::string mode;
+        in >> mode;
+        double c[4] = {0, 0, 1, 1};
+        if (mode == "curve") in >> c[0] >> c[1] >> c[2] >> c[3];
+        if (!easeSelected(mode, c)) say(tr("A seleção mudou: nada foi gravado.", "The selection changed: nothing was written."));
     }
     ovl::forget();
     tick();
@@ -600,10 +923,7 @@ void tick() {
     placeButton(s);
     if (!graphOn) return;
     loadPrefs();
-    ovl::update(model(s));
-    const int64_t offset = s.params.empty() ? 0 : s.params[activeOf(s)].offset;
-    const double t0 = (s.zoomIn - offset) / pr::kTPS;
-    ovl::place(s.owner, s.area, !s.params.empty(), t0, t0 + s.secondsPerPixel * s.area.size.width);
+    draw(s);
 }
 
 // ---------- botão direito ----------
@@ -645,6 +965,8 @@ void extendMenu(NSMenu* menu) {
         {tr("Ease out forte", "Strong ease out"), {0.16, 1, 0.3, 1}}, {tr("Ease in forte", "Strong ease in"), {0.7, 0, 0.84, 0}}, {tr("Passa no fim", "Overshoot"), {0.34, 1.56, 0.64, 1}},
         {tr("Recua no começo", "Anticipate"), {0.36, 0, 0.66, -0.56}}, {tr("Recua e passa", "Anticipate and overshoot"), {0.68, -0.6, 0.32, 1.6}},
     };
+    addItem(curves, @(tr("Quicar", "Bounce")), "bounce", @"", 0);
+    addItem(curves, @(tr("Elástico", "Elastic")), "elastic", @"", 0);
     auto curve = [](const double* c) {
         std::ostringstream o;
         o << "curve " << c[0] << ' ' << c[1] << ' ' << c[2] << ' ' << c[3];

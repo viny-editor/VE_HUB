@@ -1452,7 +1452,7 @@ function vq_bounce(samples, prop, edge) {
       }
       done.push({ track: sel[s].t, ticks: x.start.ticks, prop: prop, base: base });
     }
-    if (!done.length) return vb_json({ ok: false, error: skipped ? "Esse clip já tem animação nessa propriedade." : "Selecione um clip de vídeo na timeline." });
+    if (!done.length) return vb_json({ ok: false, error: skipped ? "Esse clip já tem animação nessa propriedade. Para quicar entre os keyframes, use Quicar na aba CURVAS." : "Selecione um clip de vídeo na timeline." });
     return vb_json({ ok: true, clips: done, skipped: skipped });
   } catch (e) { return vb_json({ ok: false, error: String(e) }); }
 }
@@ -2306,5 +2306,163 @@ function vr_remove(seqId) {
     }
     if (!names.length) return vb_json({ ok: false, error: "Selecione o clipe que tem o segundo Motion." });
     return vb_json({ ok: true, names: names });
+  } catch (e) { return vb_json({ ok: false, error: String(e.message || e) }); }
+}
+
+// ======================================================================
+// ORGANIZAR (aba WATCH, prefixo vo_): lê o que está solto no projeto e move para as pastas padrão.
+// Aqui só leitura e movimento; quem decide o destino é client/tabs/watch/organize.js.
+// ======================================================================
+function vo_isBin(x) { return x.type === ProjectItemType.BIN; }
+function vo_isSeq(x) { try { return !!x.isSequence(); } catch (e) { return false; } }
+function vo_plain(s) {
+  s = String(s).toLowerCase();
+  var from = "áàâãäéèêëíìîïóòôõöúùûüçñ", to = "aaaaaeeeeiiiiooooouuuucn", out = "";
+  for (var i = 0; i < s.length; i++) { var k = from.indexOf(s.charAt(i)); out += k < 0 ? s.charAt(i) : to.charAt(k); }
+  return out.replace(/^[\s\d_.\-]+|[\s_.\-]+$/g, "");
+}
+
+// as pastas padrão ficam todas dentro da mesma pasta: a raiz ou, por exemplo, "Organizador Premiere.prproj"
+function vo_home(names) {
+  var best = { n: 0, bin: null, map: {} }, top = null;
+  function look(bin, depth) {
+    var map = {}, n = 0, subs = [];
+    for (var i = 0; i < bin.children.numItems; i++) {
+      var x = bin.children[i];
+      if (!vo_isBin(x)) continue;
+      subs.push(x);
+      var nm = vo_plain(x.name);
+      for (var key in names) {
+        if (map[key]) continue;
+        for (var j = 0; j < names[key].length; j++) if (names[key][j] === nm) { map[key] = x; n++; break; }
+      }
+    }
+    if (!top) top = { n: n, bin: bin, map: map };
+    if (n > best.n) best = { n: n, bin: bin, map: map };
+    if (depth < 2) for (i = 0; i < subs.length; i++) look(subs[i], depth + 1);
+  }
+  look(app.project.rootItem, 0);
+  return best.n >= 2 ? best : { n: 0, bin: top.bin, map: top.map };   // sem padrão: as pastas nascem na raiz
+}
+
+// sequências usadas dentro de outra (nest). only: confere só na sequência aberta
+function vo_used(only) {
+  var ids = {}, used = {}, list = [], P = app.project, i;
+  for (i = 0; i < P.sequences.numSequences; i++) {
+    try { ids[String(P.sequences[i].projectItem.nodeId)] = true; } catch (e) { /* sem item no projeto */ }
+    if (!only) list.push(P.sequences[i]);
+  }
+  if (only && P.activeSequence) list.push(P.activeSequence);
+  for (i = 0; i < list.length; i++) {
+    var groups = [list[i].videoTracks, list[i].audioTracks];
+    for (var g = 0; g < 2; g++) for (var t = 0; t < groups[g].numTracks; t++) {
+      var clips = groups[g][t].clips, m = clips.numItems;
+      for (var c = 0; c < m; c++) {
+        var id = "";
+        try { id = String(clips[c].projectItem.nodeId); } catch (e2) { continue; }
+        if (ids[id]) used[id] = true;
+      }
+    }
+  }
+  return used;
+}
+
+// barato: muda quando entra ou sai uma sequência, ou algo na raiz e nas pastas de primeiro nível
+function vo_stamp() {
+  try {
+    var P = app.project, top = P.rootItem.children, n = "";
+    for (var i = 0; i < top.numItems; i++) n += "." + (vo_isBin(top[i]) ? top[i].children.numItems : "i");
+    return vb_json({ ok: true, path: vh_projectPath(), stamp: P.sequences.numSequences + n });
+  } catch (e) { return vb_json({ ok: false, error: String(e.message || e) }); }
+}
+// os ids dos itens mudam cada vez que o Premiere abre: isto diz se ainda é a mesma abertura
+function vo_session() { if (!$.global.vo_born) $.global.vo_born = String(new Date().getTime()); return $.global.vo_born; }
+
+// quick: usada pelo automático; só confere nest na sequência aberta
+function vo_scan(names, quick) {
+  try {
+    if (!app.project) return vb_json({ ok: false, error: "Abra um projeto no Premiere." });
+    var home = vo_home(names), items = [], all = [], seen = {}, used = vo_used(quick), bins = {}, key, i;
+    function add(x, bin, where) {
+      var id = String(x.nodeId);
+      if (seen[id]) return;
+      seen[id] = true;
+      var it = { id: id, name: String(x.name), bin: String(bin.nodeId), binName: String(bin.name), where: where, kind: "media", path: "", sec: 0 };
+      if (vo_isSeq(x)) { it.kind = "seq"; it.used = !!used[id]; try { it.multicam = !!x.isMulticamClip(); } catch (e) { /* versões antigas */ } }
+      else {
+        try { it.path = String(x.getMediaPath() || "").replace(/^\\\\\?\\/, ""); } catch (e2) { /* sem arquivo */ }
+        if (/\.(wav|mp3|aiff?|m4a|aac|flac|ogg)$/i.test(it.path)) try { it.sec = Number(x.getOutPoint(2).seconds) - Number(x.getInPoint(2).seconds); } catch (e3) { it.sec = 0; }
+      }
+      items.push(it);
+    }
+    function loose(bin, where) { for (var j = 0; j < bin.children.numItems; j++) { var x = bin.children[j]; if (!vo_isBin(x)) add(x, bin, where); } }
+    for (key in home.map) bins[key] = { id: String(home.map[key].nodeId), name: String(home.map[key].name) };
+    loose(app.project.rootItem, "loose");
+    if (String(home.bin.nodeId) !== String(app.project.rootItem.nodeId)) loose(home.bin, "loose");
+    for (key in home.map) loose(home.map[key], key);
+    // nests que nasceram dentro de outra pasta (o Premiere cria ao lado da sequência aberta)
+    (function deep(bin) {
+      for (var j = 0; j < bin.children.numItems; j++) {
+        var x = bin.children[j];
+        if (vo_isBin(x)) { deep(x); continue; }
+        if (quick) all.push(String(x.nodeId));
+        if (!seen[String(x.nodeId)] && vo_isSeq(x)) add(x, bin, "other");
+      }
+    })(app.project.rootItem);
+    return vb_json({ ok: true, path: vh_projectPath(), session: vo_session(), home: home.n, bins: bins, items: items, all: all });
+  } catch (e) { return vb_json({ ok: false, error: String(e.message || e) }); }
+}
+
+// apaga as pastas que o próprio Organizar criou, e só se continuarem vazias
+function vo_drop(path, ids) {
+  try {
+    if (vh_projectPath() !== path) return vb_json({ ok: false, error: "O projeto aberto mudou. Leia de novo." });
+    var n = 0, want = "," + ids.join(",") + ",";
+    (function walk(bin, depth) {
+      for (var i = bin.children.numItems - 1; i >= 0; i--) {
+        var x = bin.children[i];
+        if (!vo_isBin(x)) continue;
+        if (want.indexOf("," + x.nodeId + ",") >= 0) { if (x.children.numItems === 0) { x.deleteBin(); n++; } }
+        else if (depth < 2) walk(x, depth + 1);
+      }
+    })(app.project.rootItem, 0);
+    return vb_json({ ok: true, dropped: n });
+  } catch (e) { return vb_json({ ok: false, error: String(e.message || e) }); }
+}
+
+// moves: [{id, to}] com to = pasta padrão ("nest") ou "#id" de uma pasta (desfazer)
+// make: {nest: ["Nest", cor], ...} para criar a pasta que faltar
+function vo_move(path, moves, names, make) {
+  try {
+    if (vh_projectPath() !== path) return vb_json({ ok: false, error: "O projeto aberto mudou. Leia de novo." });
+    var all = {}, home = vo_home(names), done = [], failed = [], made = [];
+    (function walk(bin) {
+      all[String(bin.nodeId)] = { item: bin, up: bin };
+      for (var i = 0; i < bin.children.numItems; i++) {
+        var x = bin.children[i];
+        all[String(x.nodeId)] = { item: x, up: bin };
+        if (vo_isBin(x)) { walk(x); all[String(x.nodeId)].up = bin; }
+      }
+    })(app.project.rootItem);
+    function target(to) {
+      if (to.charAt(0) === "#") return all[to.slice(1)] ? all[to.slice(1)].item : null;
+      if (!home.map[to] && make && make[to]) {
+        home.map[to] = home.bin.createBin(make[to][0]);
+        try { home.map[to].setColorLabel(make[to][1]); } catch (e) { /* cor é só enfeite */ }
+        made.push(String(home.map[to].nodeId));
+      }
+      return home.map[to] || null;
+    }
+    for (var m = 0; m < moves.length; m++) {
+      var it = all[moves[m].id], bin = target(moves[m].to), ok = false;
+      if (it && bin) {
+        var from = String(it.up.nodeId);
+        try { it.item.moveBin(bin); } catch (e2) { /* conferido abaixo */ }
+        for (var c = 0; c < bin.children.numItems; c++) if (String(bin.children[c].nodeId) === moves[m].id) { ok = true; break; }
+        if (ok) done.push({ id: moves[m].id, from: from });
+      }
+      if (!ok) failed.push(moves[m].id);
+    }
+    return vb_json({ ok: true, done: done, failed: failed, made: made });
   } catch (e) { return vb_json({ ok: false, error: String(e.message || e) }); }
 }

@@ -193,6 +193,7 @@ struct Scene {
     double secondsPerPixel = 0, fps = 30;
     int width = 1920, height = 1080;
     std::vector<Param> params;
+    bool flat = false;              // há keyframe escolhido num parâmetro sem curva (cor, liga/desliga…)
 };
 
 inline NSRect cocoa(const kf::Rect4& r) {
@@ -329,7 +330,9 @@ inline void collect(const void* item, int depth, std::set<const void*>& seen, Sc
         if (effect.empty())
             if (const void* component = componentOf(item)) effect = nameOfEffect(component);
         Param p;
-        if (readParam(item, p) && seen.insert(p.param).second) {
+        const bool read = readParam(item, p);
+        if (!read && !selection(item).empty()) s.flat = true;
+        if (read && seen.insert(p.param).second) {
             found.push_back(p);
             if (const void* sequence = member(item, 0x100, "2BE8SequenceE")) {
                 const kf::Rect4 r = api().frameRect(sequence);

@@ -48,7 +48,7 @@
         '<label class="accopy" title="Corta numa cópia da sequência; a original fica intacta"><input type="checkbox" data-r="copy"> Cortar numa sequência nova</label>' +
         '<canvas class="acwave" data-r="wave" title="Clique num silêncio para manter ou tirar · Rolagem: zoom · Shift+rolagem: anda · Duplo clique: ver tudo"></canvas>' +
         '<div class="acinfo" data-r="winfo"><span></span><button class="btn sm" data-r="allcut" hidden title="Tira de novo todos os silêncios que você marcou para manter">CORTAR TODOS</button></div>' +
-        '<div class="row2"><button class="btn save" data-r="scan">ANALISAR</button><button class="btn red save" data-r="cut" disabled>CORTAR</button></div>' +
+        '<div class="row2 acgo"><button class="btn save" data-r="scan">ANALISAR</button><button class="btn red save" data-r="cut" disabled>CORTAR</button></div>' +
         '<div class="row2"><button class="btn save" data-r="undo" disabled title="Volta a timeline como estava antes do último corte">DESFAZER AUTOCUT</button></div>' +
         '<p class="hint">Em TODAS AS TRACKS, música e b-roll também são cortados.</p>' +
       '</div></div>';

@@ -322,22 +322,86 @@ int main() {
         refresh();
         check(!NSIsEmptyRect(g->speedBox), "nunca fica sem nenhum gráfico");
 
-        // ---------- braços que se cruzam ----------
-        auto crossed = [&](const char* id) {
+        // ---------- alças da velocidade, como no After Effects: metade da influência ----------
+        auto pair = [&](const char* id, double oi, double ii) {
             Model m;
             const std::string text = std::string("n Position\na 0\ni ") + id + "\nf 30 0\n"
-                "k 0 0 5 0 0.33333 0 0.8\nk 1 100 5 0 0.8 0 0.33333\n";
+                "k 0 0 5 0 0.33333 0 " + std::to_string(oi) + "\nk 1 100 5 0 " + std::to_string(ii) + " 0 0.33333\n";
             parse(text.c_str(), m);
             { std::lock_guard<std::mutex> lock(gate); incoming = m; revision++; }
             [g adopt]; refresh(); take();
         };
-        crossed("c1");
-        const NSPoint going = [g handlePoint:0 out:true speed:true], coming = [g handlePoint:1 out:false speed:true];
-        check(going.x > coming.x && std::fabs(going.y - coming.y) < 0.01 && std::fabs(coming.y - [g speedKey:1 out:false].y) < 0.01,
-              "braços cruzados continuam na base do gráfico");
-        down(coming); drag(NSMakePoint(coming.x + 9, coming.y)); up(NSMakePoint(coming.x + 9, coming.y));
-        std::vector<double> w = numbers(take());
-        check(w.size() == 5 && near(w[1], 0, 1e-9) && w[2] < 0.8, "puxar um braço cruzado de lado não muda a velocidade");
+        auto going = [&] { return [g handlePoint:0 out:true speed:true]; };
+        auto coming = [&] { return [g handlePoint:1 out:false speed:true]; };
+        auto pull2 = [&](NSPoint from, double x) { down(from); drag(NSMakePoint(x, from.y)); up(NSMakePoint(x, from.y)); return numbers(take()); };
+        const bool snapped = g->snap;
+        g->snap = false;
+        pair("c1", 1.0 / 3, 1);
+        check(near(going().x, [g X:1.0 / 6], 0.01) && near(coming().x, [g X:0.5], 0.01), "33% fica a 1/6 do trecho e 100% no meio");
+        check(near([g handlePoint:0 out:true speed:false].x, [g X:1.0 / 3], 0.01) && near([g handlePoint:1 out:false speed:false].x, [g X:0], 0.01),
+              "no de valor a alça continua com o tamanho inteiro");
+        pair("c2", 0.8, 0.8);
+        check(going().x < coming().x && std::fabs(going().y - coming().y) < 0.01, "80% dos dois lados não se cruzam");
+        std::vector<double> w = pull2(going(), [g X:0.95]);
+        check(w.size() == 5 && near(w[4], 1, 1e-6) && near(going().x, [g X:0.5], 0.01), "puxar além do meio para em 100%");
+        w = pull2(coming(), [g X:0.05]);
+        check(w.size() == 5 && near(w[2], 1, 1e-6) && near(coming().x, [g X:0.5], 0.01), "o outro lado também para no meio");
+        w = pull2(going(), [g X:0.9]);
+        check(w.size() == 5 && w[0] == 1 && near(w[2], 0.2, 0.01), "as duas no meio: puxar para a direita pega a da direita");
+        pair("c3", 1, 1);
+        w = pull2(going(), [g X:0.1]);
+        check(w.size() == 5 && w[0] == 0 && near(w[4], 0.2, 0.01), "as duas no meio: puxar para a esquerda pega a da esquerda");
+        g->snap = true;
+        pair("c4", 0.5, 0.5);
+        w = pull2(going(), [g X:1.0 / 6] + 3);
+        check(w.size() == 5 && near(w[4], 1.0 / 3, 1e-4), "o encaixe em 33% fica no lugar certo");
+        g->snap = snapped;
+        pair("c5", 0.33333, 1);
+        picture("build/speed_ae_1.png");
+        pair("c6", 0.828, 0.884);
+        picture("build/speed_ae_2.png");
+
+        // ---------- várias propriedades escolhidas no Effect Controls ----------
+        load("", "multi");
+        check(ovl::also().empty(), "começa valendo só para a propriedade mostrada");
+        g->picked = set({0, 1}); g->also = set({1});
+        click(center("easy"));
+        check(take() == "e easy\n", "Easy ease com mais de uma propriedade vai para todas");
+        click(center("preset", -1, 1));
+        check(take() == "e curve 0.45 0 0.55 1\n", "curva pronta vai para todas");
+        g->hasCopy = true; g->copied = {0.1, 0, 0.2, 1};
+        [g toolbar:"paste"];
+        check(take() == "e curve 0.1 0 0.2 1\n", "Paste ease vai para todas");
+        refresh();
+        bool ring = false;
+        for (const Item& it : g->items) if (it.action == "tab 1") ring = it.ring && !it.on;
+        check(ring, "a aba da outra propriedade fica marcada");
+        picture("build/varias.png");
+        click([g valueKey:1]);
+        check(g->also == set({1}) && g->picked == set({1}), "escolher um keyframe no gráfico não solta a outra propriedade");
+        click(NSMakePoint([g X:1.5], g->valueBox.origin.y + 3));
+        check(g->also == set({1}) && g->picked == set({1, 2}), "clicar no trecho escolhe as duas pontas dele, com a outra junto");
+        const bool grid = g->snap;
+        g->snap = g->join = false;
+        auto tail = [&] { const std::string line = take(); const size_t at = line.find(" & "); return at == std::string::npos ? "sem as outras: " + line : line.substr(at); };
+        auto expect = [&](const std::string& want, const std::string& what) { const std::string got = tail(); check(got == want, what + (got == want ? "" : " — veio " + got)); };
+        NSPoint arm = [g handlePoint:1 out:true speed:true];
+        down(arm); drag(NSMakePoint([g X:1.4], arm.y)); up(NSMakePoint([g X:1.4], arm.y));
+        expect(" & o 0 0.8 0 1\n", "arrastar a alça leva as outras junto: lado, influência e velocidade em proporção");
+        arm = [g handlePoint:0 out:true speed:true];
+        down(arm); drag(NSMakePoint([g X:0.25], arm.y), NSEventModifierFlagShift); up(NSMakePoint([g X:0.25], arm.y), NSEventModifierFlagShift);
+        check(tail() == " & o 0 0.5 - 0\n" && g->also == set({1}), "com Shift só a influência, e vale também para keyframe fora da seleção");
+        g->snap = grid;
+        load("", "multi2");
+        g->picked = set({1}); g->also = set({1});
+        click(center("value", 0)); type(@"80"); key(36, @"\r");
+        expect(" & i 0 0.8 - 1\n", "influência digitada vai para as outras");
+        click(center("value", 3)); type(@"0"); key(36, @"\r");
+        expect(" & o 0 - 0 1\n", "velocidade digitada também");
+        g->also.clear();
+        arm = [g handlePoint:1 out:true speed:true];
+        down(arm); drag(NSMakePoint(arm.x + 12, arm.y)); up(NSMakePoint(arm.x + 12, arm.y));
+        check(take().find('&') == std::string::npos, "sem outra propriedade escolhida, só ela muda");
 
         // ---------- desenho ----------
         g->picked = set({1, 2});
@@ -369,6 +433,50 @@ int main() {
         picture("build/grafico_en.png");
         check(choose(@"{\"tab\": \"curves\", \"lang\": \"pt\"}") && hint("close") == "Fecha o gráfico", "volta para português");
         picture("build/grafico_pt.png");
+        // ---------- o aviso não cobre o gráfico ----------
+        choose(@"{\"tab\": \"curves\", \"lang\": \"en\"}");
+        const NSRect full = g.frame;
+        for (NSSize size : {NSMakeSize(300, 463), NSMakeSize(404, 437), NSMakeSize(640, 300)}) {
+            [g setFrame:NSMakeRect(0, 0, size.width, size.height)];
+            load("q Applies to the 2 selected properties.\nb 1\n", "aviso");
+            g->picked = set({0, 3}); g->also = set({1});
+            refresh();
+            const NSRect room = [g noteRoom];
+            bool clear = room.size.width > 100 && NSMaxX(room) <= size.width && NSMaxY(room) <= size.height;
+            clear = clear && !NSIntersectsRect(room, g->valueBox) && !NSIntersectsRect(room, g->speedBox);
+            for (const Item& it : g->items) clear = clear && !NSIntersectsRect(room, it.rect);
+            check(clear, "aviso fora do gráfico e dos números em " + std::to_string((int)size.width) + "x" + std::to_string((int)size.height));
+            picture(("build/aviso_" + std::to_string((int)size.width) + ".png").c_str());
+        }
+        [g setFrame:full];
+        // ---------- Quicar no gráfico: quem grava é o modo nativo ----------
+        auto preset = [&](const std::string& name) {
+            refresh();
+            for (const Item& it : g->items) if (it.preset >= 0 && it.hint == name) return it.preset;
+            return -1;
+        };
+        load("b 1\n", "painel");
+        check(preset("Bounce") < 0 && preset("Overshoot") < 0, "sem o modo nativo, a Position não oferece curva com keyframe no meio");
+        std::string sent;
+        nativeAction = [&](const std::string& e) { sent += e + "\n"; };
+        auto press = [&](const std::string& name) {
+            sent.clear();
+            const int i = preset(name);
+            check(i >= 0, name + " está nas curvas prontas");
+            click(center("preset", -1, i));
+            [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+            return sent;
+        };
+        load("b 1\n", "nativo");
+        g->manual = 1;
+        check(press("Bounce") == "e bounce\n" && g->picked == set({1, 2}), "Quicar vai para o modo nativo com o trecho escolhido");
+        check(press("Elastic") == "e elastic\n", "Elástico também");
+        check(press("Overshoot").rfind("e curve 0.34 1.56", 0) == 0, "na Position, passar do ponto também");
+        check(press("Quad").rfind("w ", 0) == 0, "curva comum segue como antes");
+        load("z 1\n", "quicado");
+        g->picked = set({0, 3});
+        check(press("Quad").rfind("e curve 0.45", 0) == 0, "por cima de um Quicar, a curva comum troca o trecho inteiro");
+        nativeAction = nullptr;
         [NSFileManager.defaultManager removeItemAtPath:lang::file() error:nil];
     }
     printf("%d falha(s)\n", failures);

@@ -1,4 +1,4 @@
-/* Contas da aba TRACK: do rastreio (no vídeo original) para os valores do Motion (na sequência).
+/* Contas do TRACK: do rastreio (no vídeo original) para os valores do Motion (na sequência).
  *
  * Um "Motion num quadro" é {pos:[x,y], high, wide, rot, anchor:[x,y]}: posição em fração do quadro
  * da sequência, escala em %, rotação em graus (horária) e âncora em fração do vídeo original.
